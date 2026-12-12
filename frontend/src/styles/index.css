@@ -1,0 +1,224 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --cg-bg: #f3f6fa;
+    --cg-sidebar: #ffffff;
+    --cg-surface: #ffffff;
+    --cg-elevated: #f8fafc;
+    --cg-text: #152b46;
+    --cg-text-muted: #64748b;
+    --cg-navy-secondary: #243b58;
+    --cg-border: #e1e7ef;
+    --cg-primary: #315cf5;
+    --cg-primary-hover: #254ce0;
+    --cg-accent: #20b8c9;
+    --cg-accent-text: #0e7490;
+    --cg-success: #159b79;
+    --cg-warning: #f0a943;
+    --cg-warning-text: #b45309;
+    --cg-critical: #dc455b;
+    --cg-critical-text: #b4233a;
+    --cg-overlay: rgba(21, 43, 70, 0.45);
+    --cg-shadow-sm: 0 1px 3px rgba(21, 43, 70, 0.06);
+    --cg-shadow-md: 0 10px 28px -12px rgba(21, 43, 70, 0.14), 0 1px 3px rgba(21, 43, 70, 0.05);
+    --cg-shadow-lg: 0 22px 48px -18px rgba(21, 43, 70, 0.18), 0 2px 6px rgba(21, 43, 70, 0.05);
+  }
+
+  html.dark {
+    --cg-bg: #0b1220;
+    --cg-sidebar: #101b2b;
+    --cg-surface: #152238;
+    --cg-elevated: #1b2b42;
+    --cg-text: #f1f5f9;
+    --cg-text-muted: #a5b4c7;
+    --cg-navy-secondary: #cbd5e1;
+    --cg-border: #293b53;
+    --cg-primary: #6685ff;
+    --cg-primary-hover: #5474f5;
+    --cg-accent: #35c6d5;
+    --cg-accent-text: #35c6d5;
+    --cg-success: #25b88a;
+    --cg-warning: #f2b84b;
+    --cg-warning-text: #f2b84b;
+    --cg-critical: #f16b7a;
+    --cg-critical-text: #fda4af;
+    --cg-overlay: rgba(5, 9, 18, 0.72);
+    --cg-shadow-sm: 0 1px 3px rgba(2, 6, 15, 0.35);
+    --cg-shadow-md: 0 12px 30px -12px rgba(2, 6, 15, 0.65), 0 1px 3px rgba(2, 6, 15, 0.35);
+    --cg-shadow-lg: 0 24px 52px -16px rgba(2, 6, 15, 0.8), 0 2px 8px rgba(2, 6, 15, 0.45);
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--cg-border);
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100svh;
+  }
+
+  body {
+    background-color: var(--cg-bg);
+    color: var(--cg-text);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+}
+
+.cg-card {
+  background-color: var(--cg-surface);
+  border: 1px solid var(--cg-border);
+  box-shadow: var(--cg-shadow-sm);
+}
+
+.cg-hero-backdrop {
+  background-color: var(--cg-bg);
+  background-image:
+    radial-gradient(ellipse 58% 52% at 74% 44%, rgba(49, 92, 245, 0.08), transparent 70%),
+    radial-gradient(ellipse 46% 42% at 62% 62%, rgba(32, 184, 201, 0.06), transparent 65%);
+}
+
+html.dark .cg-hero-backdrop {
+  background-image:
+    radial-gradient(ellipse 58% 52% at 74% 44%, rgba(102, 133, 255, 0.14), transparent 70%),
+    radial-gradient(ellipse 46% 42% at 62% 62%, rgba(53, 198, 213, 0.09), transparent 65%);
+}
+
+/* =======================================================================
+   CLOUD INFRASTRUCTURE ENGINE — Smooth, Subtle GPU-Friendly 3D Motion
+   ======================================================================= */
+
+@keyframes infra-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes infra-module-settle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes infra-core-breathe {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3.5px);
+  }
+}
+
+@keyframes infra-path-flow {
+  0% {
+    stroke-dashoffset: 160;
+    opacity: 0.35;
+  }
+  45%, 85% {
+    stroke-dashoffset: 0;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -160;
+    opacity: 0.35;
+  }
+}
+
+@keyframes infra-beacon-pulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.infra-stage-3d {
+  animation: infra-float 8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.infra-mod-nw {
+  animation: infra-module-settle 7s ease-in-out infinite;
+}
+
+.infra-mod-ne {
+  animation: infra-module-settle 7s ease-in-out 0.9s infinite;
+}
+
+.infra-mod-sw {
+  animation: infra-module-settle 7s ease-in-out 1.8s infinite;
+}
+
+.infra-mod-se {
+  animation: infra-module-settle 7s ease-in-out 2.7s infinite;
+}
+
+.infra-core-stack {
+  animation: infra-core-breathe 7.5s ease-in-out infinite;
+}
+
+.infra-pathway {
+  stroke-dasharray: 160;
+  animation: infra-path-flow 9s ease-in-out infinite;
+}
+
+.infra-pathway-delay {
+  stroke-dasharray: 160;
+  animation: infra-path-flow 9s ease-in-out 0.65s infinite;
+}
+
+.infra-node-beacon {
+  animation: infra-beacon-pulse 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .infra-stage-3d,
+  .infra-mod-nw,
+  .infra-mod-ne,
+  .infra-mod-sw,
+  .infra-mod-se,
+  .infra-core-stack,
+  .infra-pathway,
+  .infra-pathway-delay,
+  .infra-node-beacon {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* Theme-aware scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cg-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--cg-border);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cg-text-muted);
+}

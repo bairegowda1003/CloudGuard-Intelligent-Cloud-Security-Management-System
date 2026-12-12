@@ -1,0 +1,141 @@
+import math
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload
+
+from app.database.session import get_db
+from app.models import CloudResource, SecurityFinding
+from app.schemas.common import PaginatedResponse
+from app.schemas.finding import SecurityFindingDetailOut, SecurityFindingOut
+from app.services.dashboard_service import safe_json_loads
+
+router = APIRouter(prefix="/findings", tags=["Security Findings"])
+
+
+@router.get("", response_model=PaginatedResponse[SecurityFindingOut])
+def list_findings(
+    search: str | None = Query(default=None),
+    severity: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    resource_type: str | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> PaginatedResponse[SecurityFindingOut]:
+    query = (
+        db.query(SecurityFinding)
+        .join(SecurityFinding.resource)
+        .options(joinedload(SecurityFinding.resource))
+    )
+
+    if search:
+        pattern = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                SecurityFinding.finding_code.ilike(pattern),
+                SecurityFinding.title.ilike(pattern),
+                SecurityFinding.category.ilike(pattern),
+                CloudResource.resource_name.ilike(pattern),
+            )
+        )
+    if severity and severity != "ALL":
+        query = query.filter(SecurityFinding.severity == severity)
+    if category and category != "ALL":
+        query = query.filter(SecurityFinding.category == category)
+    if status_filter and status_filter != "ALL":
+        query = query.filter(SecurityFinding.status == status_filter)
+    if resource_type and resource_type != "ALL":
+        query = query.filter(CloudResource.resource_type == resource_type)
+
+    total = query.count()
+    items_raw = (
+        query.order_by(SecurityFinding.risk_score.desc(), SecurityFinding.detected_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+
+    items = [
+        SecurityFindingOut(
+            id=f.id,
+            scan_run_id=f.scan_run_id,
+            resource_id=f.resource_id,
+            resource_name=f.resource.resource_name if f.resource else "Unknown",
+            resource_type=f.resource.resource_type if f.resource else "UNKNOWN",
+            resource_region=f.resource.region if f.resource else "us-east-1",
+            finding_code=f.finding_code,
+            title=f.title,
+            category=f.category,
+            severity=f.severity,
+            risk_score=f.risk_score,
+            status=f.status,
+            recommendation=f.recommendation,
+            detected_at=f.detected_at,
+            resolved_at=f.resolved_at,
+            is_simulated=True,
+        )
+        for f in items_raw
+    ]
+
+    total_pages = max(1, math.ceil(total / page_size))
+    return PaginatedResponse(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
+@router.get("/{finding_id}", response_model=SecurityFindingDetailOut)
+def get_finding_detail(finding_id: int, db: Session = Depends(get_db)) -> SecurityFindingDetailOut:
+    finding = (
+        db.query(SecurityFinding)
+        .options(
+            joinedload(SecurityFinding.resource),
+            joinedload(SecurityFinding.scan_run),
+            joinedload(SecurityFinding.remediation_actions),
+        )
+        .filter(SecurityFinding.id == finding_id)
+        .first()
+    )
+    if not finding:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Security finding {finding_id} not found.",
+        )
+
+    remediations_payload = [
+        {
+            "id": r.id,
+            "proposed_action": r.proposed_action,
+            "approval_status": r.approval_status,
+            "execution_status": r.execution_status,
+            "created_at": r.created_at,
+        }
+        for r in finding.remediation_actions
+    ]
+
+    return SecurityFindingDetailOut(
+        id=finding.id,
+        scan_run_id=finding.scan_run_id,
+        resource_id=finding.resource_id,
+        resource_name=finding.resource.resource_name if finding.resource else "Unknown",
+        resource_type=finding.resource.resource_type if finding.resource else "UNKNOWN",
+        resource_region=finding.resource.region if finding.resource else "us-east-1",
+        finding_code=finding.finding_code,
+        title=finding.title,
+        category=finding.category,
+        severity=finding.severity,
+        risk_score=finding.risk_score,
+        status=finding.status,
+        recommendation=finding.recommendation,
+        detected_at=finding.detected_at,
+        resolved_at=finding.resolved_at,
+        is_simulated=True,
+        description=finding.description,
+        evidence=safe_json_loads(finding.evidence_json),
+        scan_name=finding.scan_run.scan_name if finding.scan_run else "Seeded Scan",
+        remediation_actions=remediations_payload,
+    )
