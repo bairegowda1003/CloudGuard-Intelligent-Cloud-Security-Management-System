@@ -34,3 +34,14 @@ class DemoUserOut(BaseModel):
     role: str
     environment_mode: str
     is_demo: bool = True
+
+
+class AuthLoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: DemoUserOut
+
+
+class LogoutResponse(BaseModel):
+    detail: str

@@ -3,13 +3,18 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.api.deps import get_current_user
 from app.database.session import get_db
 from app.models import RemediationAction, SecurityFinding
 from app.schemas.common import PaginatedResponse
 from app.schemas.remediation import RemediationActionOut
 from app.services.dashboard_service import safe_json_loads
 
-router = APIRouter(prefix="/remediations", tags=["Remediation Centre"])
+router = APIRouter(
+    prefix="/remediations",
+    tags=["Remediation Centre"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("", response_model=PaginatedResponse[RemediationActionOut])

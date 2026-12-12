@@ -3,12 +3,17 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.api.deps import get_current_user
 from app.database.session import get_db
 from app.models import ScanRun
 from app.schemas.common import PaginatedResponse
 from app.schemas.scan import ScanRunOut
 
-router = APIRouter(prefix="/scans", tags=["Scan History"])
+router = APIRouter(
+    prefix="/scans",
+    tags=["Scan History"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("", response_model=PaginatedResponse[ScanRunOut])

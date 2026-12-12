@@ -3,13 +3,18 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.api.deps import get_current_user
 from app.database.session import get_db
 from app.models import CloudResource, SecurityFinding
 from app.schemas.common import PaginatedResponse
 from app.schemas.resource import CloudResourceDetailOut, CloudResourceOut
 from app.services.dashboard_service import safe_json_loads
 
-router = APIRouter(prefix="/resources", tags=["Cloud Resources"])
+router = APIRouter(
+    prefix="/resources",
+    tags=["Cloud Resources"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("", response_model=PaginatedResponse[CloudResourceOut])
