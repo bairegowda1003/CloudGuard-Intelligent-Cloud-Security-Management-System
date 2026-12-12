@@ -45,3 +45,4 @@ class CloudResource(Base):
 
     cloud_account = relationship("CloudAccount", back_populates="resources")
     findings = relationship("SecurityFinding", back_populates="resource", cascade="all, delete-orphan")
+    rule_results = relationship("ScanRuleResult", back_populates="resource", cascade="all, delete-orphan")

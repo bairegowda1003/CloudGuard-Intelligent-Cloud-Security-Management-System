@@ -12,6 +12,7 @@ from app.models import (
     User,
 )
 from app.schemas.report import (
+    ReportComplianceSummary,
     ReportFindingRow,
     ReportRemediationRow,
     ReportRemediationSummary,
@@ -20,6 +21,7 @@ from app.schemas.report import (
     ReportSeveritySummary,
     ReportsOverviewResponse,
 )
+from app.services.compliance_service import get_compliance_report_payload
 from app.services.dashboard_service import RESOURCE_TYPE_LABELS, get_dashboard_summary
 
 router = APIRouter(
@@ -106,6 +108,7 @@ def get_reports_overview(
     )
 
     latest_scan = scans_raw[0] if scans_raw else None
+    compliance_payload = get_compliance_report_payload(db)
 
     return ReportsOverviewResponse(
         generated_at=datetime.now(timezone.utc),
@@ -168,4 +171,5 @@ def get_reports_overview(
             )
             for r in remediations_raw
         ],
+        compliance_summary=ReportComplianceSummary(**compliance_payload),
     )

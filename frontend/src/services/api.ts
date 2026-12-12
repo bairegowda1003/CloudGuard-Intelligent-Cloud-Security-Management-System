@@ -6,6 +6,8 @@ import type {
   AuthLoginResponse,
   CloudResource,
   CloudResourceDetail,
+  ComplianceFrameworkDetail,
+  ComplianceOverview,
   DashboardAnalytics,
   DashboardSummary,
   DemoUser,
@@ -238,6 +240,22 @@ export const api = {
     }),
 
   getReportsOverview: () => requestJson<ReportsOverview>("/reports/overview"),
+
+  getComplianceOverview: (params: { scan_id?: number } = {}) =>
+    requestJson<ComplianceOverview>(`/compliance/overview${buildQuery(params)}`),
+
+  getComplianceFrameworkDetail: (
+    frameworkCode: string,
+    params: {
+      scan_id?: number;
+      status?: string;
+      resource_type?: string;
+      search?: string;
+    } = {}
+  ) =>
+    requestJson<ComplianceFrameworkDetail>(
+      `/compliance/frameworks/${encodeURIComponent(frameworkCode)}${buildQuery(params)}`
+    ),
 
   getAuditLogs: (params: {
     search?: string;

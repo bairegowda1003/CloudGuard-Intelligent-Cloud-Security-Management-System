@@ -459,4 +459,157 @@ export interface ReportsOverview {
     execution_result: string | null;
     created_at: string;
   }>;
+  compliance_summary?: {
+    compliance_notice: string;
+    scan_name: string | null;
+    assessed_at: string | null;
+    has_persisted_results: boolean;
+    seeded_findings_excluded: number;
+    overall_compliance_percentage: number;
+    overall_coverage_percentage: number;
+    total_controls: number;
+    assessed_controls: number;
+    compliant_controls: number;
+    non_compliant_controls: number;
+    not_assessed_controls: number;
+    frameworks: Array<{
+      framework_code: string;
+      framework_name: string;
+      short_name: string;
+      version: string;
+      coverage_note: string;
+      total_controls: number;
+      assessed_controls: number;
+      compliant_controls: number;
+      non_compliant_controls: number;
+      not_assessed_controls: number;
+      compliance_percentage: number;
+      coverage_percentage: number;
+      passed_checks: number;
+      failed_checks: number;
+      not_assessed_checks: number;
+    }>;
+    controls: Array<{
+      framework_code: string;
+      framework_name: string;
+      control_id: string;
+      domain: string;
+      title: string;
+      severity: Severity;
+      status: ComplianceStatus;
+      mapped_rules: string[];
+      assessed_checks: number;
+      passed_checks: number;
+      failed_checks: number;
+      not_assessed_checks: number;
+      check_pass_rate: number;
+    }>;
+  } | null;
+}
+
+export type ComplianceStatus = "COMPLIANT" | "NON_COMPLIANT" | "NOT_ASSESSED";
+export type RuleCheckStatus = "PASS" | "FAIL" | "NOT_ASSESSED";
+
+export interface ComplianceScanOption {
+  id: number;
+  scan_name: string;
+  started_at: string;
+  completed_at: string | null;
+  has_persisted_results: boolean;
+  persisted_checks_count: number;
+}
+
+export interface ComplianceFrameworkSummary {
+  framework_code: string;
+  framework_name: string;
+  short_name: string;
+  version: string;
+  description: string;
+  coverage_note: string;
+  is_partial_coverage: boolean;
+  is_simulated: boolean;
+  total_controls: number;
+  assessed_controls: number;
+  compliant_controls: number;
+  non_compliant_controls: number;
+  not_assessed_controls: number;
+  compliance_percentage: number;
+  coverage_percentage: number;
+  passed_checks: number;
+  failed_checks: number;
+  not_assessed_checks: number;
+}
+
+export interface ComplianceOverview {
+  compliance_notice: string;
+  environment_notice: string;
+  is_partial_coverage: boolean;
+  is_simulated: boolean;
+  seeded_findings_excluded: number;
+  scan_id: number | null;
+  scan_name: string | null;
+  assessed_at: string | null;
+  has_persisted_results: boolean;
+  data_mode: string;
+  overall_compliance_percentage: number;
+  overall_coverage_percentage: number;
+  total_controls: number;
+  assessed_controls: number;
+  compliant_controls: number;
+  non_compliant_controls: number;
+  not_assessed_controls: number;
+  total_rule_checks: number;
+  frameworks: ComplianceFrameworkSummary[];
+  available_scans: ComplianceScanOption[];
+}
+
+export interface ComplianceResourceCheck {
+  resource_id: number;
+  resource_name: string;
+  resource_type: ResourceType;
+  region: string;
+  environment: string;
+  rule_id: string;
+  category: string;
+  severity: Severity;
+  status: RuleCheckStatus;
+  title: string;
+  description: string;
+  evidence: Record<string, unknown>;
+  assessed_at: string | null;
+  finding_code?: string | null;
+  finding_status?: string | null;
+  finding_priority?: PriorityLevel | null;
+}
+
+export interface ComplianceControl {
+  control_id: string;
+  framework_code: string;
+  domain: string;
+  title: string;
+  description: string;
+  severity: Severity;
+  mapped_rules: Array<{ rule_id: string; rule_name: string }>;
+  resource_types: ResourceType[];
+  status: ComplianceStatus;
+  total_checks: number;
+  assessed_checks: number;
+  passed_checks: number;
+  failed_checks: number;
+  not_assessed_checks: number;
+  check_pass_rate: number;
+  resource_checks: ComplianceResourceCheck[];
+}
+
+export interface ComplianceFrameworkDetail {
+  compliance_notice: string;
+  environment_notice: string;
+  scan_id: number | null;
+  scan_name: string | null;
+  assessed_at: string | null;
+  has_persisted_results: boolean;
+  data_mode: string;
+  framework: ComplianceFrameworkSummary;
+  total_controls_matched: number;
+  controls: ComplianceControl[];
 }

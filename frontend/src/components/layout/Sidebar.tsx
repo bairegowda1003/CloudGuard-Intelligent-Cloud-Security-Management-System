@@ -3,6 +3,7 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   FileBarChart2,
   History,
   LayoutDashboard,
@@ -46,6 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "SECURITY OPERATIONS",
     items: [
+      { label: "Compliance", to: "/compliance", icon: ClipboardCheck },
       { label: "Remediation Centre", to: "/remediation", icon: Wrench },
       { label: "Reports", to: "/reports", icon: FileBarChart2 },
       { label: "Audit Logs", to: "/audit-logs", icon: ScrollText },

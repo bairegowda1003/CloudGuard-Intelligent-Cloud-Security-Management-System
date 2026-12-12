@@ -9,6 +9,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { LoadingState } from "@/components/ui/states";
 import { PreferencesProvider } from "@/context/PreferencesContext";
 import { AuditLogsPage } from "@/pages/AuditLogsPage";
+import { CompliancePage } from "@/pages/CompliancePage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { FindingsPage } from "@/pages/FindingsPage";
 import { LoginPage } from "@/pages/LoginPage";
@@ -126,6 +127,7 @@ export function App() {
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="findings" element={<FindingsPage />} />
             <Route path="scans" element={<ScanHistoryPage />} />
+            <Route path="compliance" element={<CompliancePage />} />
             <Route path="remediation" element={<RemediationPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="audit-logs" element={<AuditLogsPage />} />

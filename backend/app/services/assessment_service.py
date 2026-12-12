@@ -13,6 +13,7 @@ from app.models import (
     CloudAccount,
     CloudResource,
     ScanFindingEvent,
+    ScanRuleResult,
     ScanRun,
     SecurityFinding,
     User,
@@ -159,6 +160,25 @@ def run_simulated_assessment(
         new_count = 0
         updated_count = 0
         resolved_count = 0
+
+        # Persist every evaluated rule check outcome (PASS, FAIL, NOT_ASSESSED) linked to this scan & resource
+        for res in resources:
+            for outcome in resource_outcomes.get(res.id, []):
+                db.add(
+                    ScanRuleResult(
+                        scan_run_id=scan_id,
+                        resource_id=res.id,
+                        rule_id=outcome.rule_id,
+                        resource_type=res.resource_type,
+                        category=outcome.category,
+                        severity=outcome.severity,
+                        status=outcome.status,
+                        title=outcome.title,
+                        description=outcome.description,
+                        evidence_json=json.dumps(outcome.evidence),
+                        assessed_at=eval_time,
+                    )
+                )
 
         sev_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
         failed_pairs: set[tuple[int, str]] = set()

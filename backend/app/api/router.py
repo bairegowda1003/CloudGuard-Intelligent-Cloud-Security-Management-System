@@ -4,6 +4,7 @@ from app.api.routes import (
     assessment,
     audit_logs,
     auth,
+    compliance,
     dashboard,
     findings,
     health,
@@ -18,6 +19,7 @@ api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(assessment.router)
+api_router.include_router(compliance.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(resources.router)
 api_router.include_router(findings.router)

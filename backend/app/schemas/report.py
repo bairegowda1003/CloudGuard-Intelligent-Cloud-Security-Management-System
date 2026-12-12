@@ -66,6 +66,57 @@ class ReportRemediationRow(BaseModel):
     created_at: datetime
 
 
+class ReportComplianceFrameworkSummary(BaseModel):
+    framework_code: str
+    framework_name: str
+    short_name: str
+    version: str
+    coverage_note: str
+    total_controls: int
+    assessed_controls: int
+    compliant_controls: int
+    non_compliant_controls: int
+    not_assessed_controls: int
+    compliance_percentage: float
+    coverage_percentage: float
+    passed_checks: int
+    failed_checks: int
+    not_assessed_checks: int
+
+
+class ReportComplianceControlRow(BaseModel):
+    framework_code: str
+    framework_name: str
+    control_id: str
+    domain: str
+    title: str
+    severity: str
+    status: str
+    mapped_rules: list[str]
+    assessed_checks: int
+    passed_checks: int
+    failed_checks: int
+    not_assessed_checks: int
+    check_pass_rate: float
+
+
+class ReportComplianceSummary(BaseModel):
+    compliance_notice: str
+    scan_name: str | None
+    assessed_at: datetime | None
+    has_persisted_results: bool
+    seeded_findings_excluded: int
+    overall_compliance_percentage: float
+    overall_coverage_percentage: float
+    total_controls: int
+    assessed_controls: int
+    compliant_controls: int
+    non_compliant_controls: int
+    not_assessed_controls: int
+    frameworks: list[ReportComplianceFrameworkSummary]
+    controls: list[ReportComplianceControlRow]
+
+
 class ReportsOverviewResponse(BaseModel):
     generated_at: datetime
     generated_by: str
@@ -85,3 +136,4 @@ class ReportsOverviewResponse(BaseModel):
     resources: list[ReportResourceRow]
     findings: list[ReportFindingRow]
     remediations: list[ReportRemediationRow]
+    compliance_summary: ReportComplianceSummary | None = None

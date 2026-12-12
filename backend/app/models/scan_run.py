@@ -56,3 +56,6 @@ class ScanRun(Base):
     finding_events = relationship(
         "ScanFindingEvent", back_populates="scan_run", cascade="all, delete-orphan"
     )
+    rule_results = relationship(
+        "ScanRuleResult", back_populates="scan_run", cascade="all, delete-orphan"
+    )

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   CalendarClock,
+  ClipboardCheck,
   Download,
   FileBarChart2,
   FileCheck2,
@@ -40,7 +41,8 @@ type ReportId =
   | "security-summary"
   | "resource-assessment"
   | "findings-report"
-  | "remediation-activity";
+  | "remediation-activity"
+  | "compliance-assessment";
 
 interface ReportTemplate {
   id: ReportId;
@@ -82,6 +84,14 @@ const REPORT_TEMPLATES: ReportTemplate[] = [
       "Governance summary of pending approvals, rejected actions, and simulated remediation completions.",
     scope: "Governance & Operations",
     icon: FileCheck2,
+  },
+  {
+    id: "compliance-assessment",
+    title: "Compliance Assessment Report",
+    description:
+      "Simulated partial compliance posture across CIS AWS Foundations, AWS FSBP, and NIST CSF (excludes SEEDED findings).",
+    scope: "Frameworks & Controls",
+    icon: ClipboardCheck,
   },
 ];
 
@@ -178,6 +188,38 @@ function buildCsvContent(
       f.status,
       f.recommendation,
       f.detected_at,
+    ]);
+  } else if (reportId === "compliance-assessment") {
+    const cs = data.compliance_summary;
+    header = [
+      "Framework Code",
+      "Framework",
+      "Control ID",
+      "Domain",
+      "Title",
+      "Severity",
+      "Compliance Status",
+      "Mapped Rules",
+      "Assessed Checks",
+      "Passed",
+      "Failed",
+      "Not Assessed",
+      "Check Pass Rate (%)",
+    ];
+    rows = (cs?.controls ?? []).map((ctrl) => [
+      ctrl.framework_code,
+      ctrl.framework_name,
+      ctrl.control_id,
+      ctrl.domain,
+      ctrl.title,
+      ctrl.severity,
+      ctrl.status,
+      ctrl.mapped_rules.join("; "),
+      ctrl.assessed_checks,
+      ctrl.passed_checks,
+      ctrl.failed_checks,
+      ctrl.not_assessed_checks,
+      ctrl.assessed_checks > 0 ? ctrl.check_pass_rate : "N/A",
     ]);
   } else {
     header = [
@@ -1146,6 +1188,109 @@ export function ReportsPage() {
               )}
             </div>
 
+            {/* SECTION 5B – COMPLIANCE FRAMEWORK SUMMARY (P6) */}
+            {reportData.compliance_summary &&
+              (!printReport ||
+                printReport.id === "security-summary" ||
+                printReport.id === "compliance-assessment") && (
+                <div className="cg-print-section mt-2.5">
+                  <div className="mb-1 flex items-center justify-between border-b border-[#E2E8F0] pb-1">
+                    <h2 className="font-display text-xs font-bold uppercase tracking-wider text-[#101B35]">
+                      5. Compliance Assessment Summary (Partial · Simulated)
+                    </h2>
+                    <span className="text-[10px] text-[#64748B]">
+                      {reportData.compliance_summary.scan_name ?? "No Engine Scan"} · Overall{" "}
+                      {reportData.compliance_summary.overall_compliance_percentage.toFixed(1)}% ·{" "}
+                      SEEDED Excluded ({reportData.compliance_summary.seeded_findings_excluded})
+                    </span>
+                  </div>
+
+                  <table className="w-full border-collapse text-left text-[10px]">
+                    <thead>
+                      <tr className="border-b border-[#CBD5E1] bg-[#EFF6FF] text-[#101B35]">
+                        <th className="px-2.5 py-1 font-semibold">Framework</th>
+                        <th className="w-20 px-2.5 py-1 text-right font-semibold">Compliance</th>
+                        <th className="w-20 px-2.5 py-1 text-right font-semibold">Assessed</th>
+                        <th className="w-20 px-2.5 py-1 text-right font-semibold">Compliant</th>
+                        <th className="w-24 px-2.5 py-1 text-right font-semibold">Non-Compliant</th>
+                        <th className="w-24 px-2.5 py-1 text-right font-semibold">Not Assessed</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reportData.compliance_summary.frameworks.map((fw, idx) => (
+                        <tr
+                          key={fw.framework_code}
+                          className={`border-b border-[#E2E8F0] ${
+                            idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-[#FFFFFF]"
+                          }`}
+                        >
+                          <td className="px-2.5 py-1 font-semibold text-[#101B35]">
+                            {fw.framework_name}
+                          </td>
+                          <td className="px-2.5 py-1 text-right font-mono font-bold text-[#2563EB]">
+                            {fw.compliance_percentage.toFixed(1)}%
+                          </td>
+                          <td className="px-2.5 py-1 text-right font-mono">
+                            {fw.assessed_controls} / {fw.total_controls}
+                          </td>
+                          <td className="px-2.5 py-1 text-right font-mono font-semibold text-[#059669]">
+                            {fw.compliant_controls}
+                          </td>
+                          <td className="px-2.5 py-1 text-right font-mono font-semibold text-[#DC2626]">
+                            {fw.non_compliant_controls}
+                          </td>
+                          <td className="px-2.5 py-1 text-right font-mono font-semibold text-[#D97706]">
+                            {fw.not_assessed_controls}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  {printReport?.id === "compliance-assessment" && (
+                    <table className="mt-2.5 w-full border-collapse text-left text-[9.5px]">
+                      <thead>
+                        <tr className="border-b border-[#CBD5E1] bg-[#EFF6FF] text-[#101B35]">
+                          <th className="w-24 px-2 py-1 font-semibold">Framework</th>
+                          <th className="w-24 px-2 py-1 font-semibold">Control</th>
+                          <th className="px-2 py-1 font-semibold">Requirement</th>
+                          <th className="w-24 px-2 py-1 font-semibold">Rules</th>
+                          <th className="w-24 px-2 py-1 font-semibold">Status</th>
+                          <th className="w-24 px-2 py-1 text-right font-semibold">Checks (P/F/NA)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {reportData.compliance_summary.controls.map((ctrl, idx) => (
+                          <tr
+                            key={`${ctrl.framework_code}-${ctrl.control_id}`}
+                            className={`border-b border-[#E2E8F0] ${
+                              idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-[#FFFFFF]"
+                            }`}
+                          >
+                            <td className="whitespace-nowrap px-2 py-1 font-semibold text-[#101B35]">
+                              {ctrl.framework_name}
+                            </td>
+                            <td className="whitespace-nowrap px-2 py-1 font-mono font-bold text-[#2563EB]">
+                              {ctrl.control_id}
+                            </td>
+                            <td className="px-2 py-1 text-[#1E293B]">{ctrl.title}</td>
+                            <td className="whitespace-nowrap px-2 py-1 font-mono text-[#64748B]">
+                              {ctrl.mapped_rules.join(", ")}
+                            </td>
+                            <td className="whitespace-nowrap px-2 py-1 font-semibold">
+                              {ctrl.status.replace(/_/g, " ")}
+                            </td>
+                            <td className="whitespace-nowrap px-2 py-1 text-right font-mono">
+                              {ctrl.passed_checks}/{ctrl.failed_checks}/{ctrl.not_assessed_checks}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
             {/* SECTION 6 – FOOTER */}
             <footer className="cg-print-section mt-3 flex items-center justify-between gap-4 border-t border-[#CBD5E1] pt-2 text-[9px] text-[#64748B]">
               <div>
@@ -1332,6 +1477,57 @@ export function ReportsPage() {
                   </table>
                 </div>
               )}
+
+              {selectedReport.id === "compliance-assessment" &&
+                reportData.compliance_summary && (
+                  <div className="space-y-3 text-xs">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      {reportData.compliance_summary.frameworks.map((fw) => (
+                        <div
+                          key={fw.framework_code}
+                          className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3"
+                        >
+                          <div className="text-[11px] font-semibold text-[var(--cg-text-muted)]">
+                            {fw.short_name}
+                          </div>
+                          <div className="mt-1 font-display text-lg font-bold text-[var(--cg-primary)]">
+                            {fw.compliance_percentage.toFixed(1)}%
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-[var(--cg-text-muted)]">
+                            {fw.compliant_controls} Compliant · {fw.non_compliant_controls} Non-Compliant · {fw.not_assessed_controls} N/A
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="max-h-72 overflow-auto rounded-lg border border-[var(--cg-border)]">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[var(--cg-border)] bg-[var(--cg-elevated)] text-[11px] uppercase text-[var(--cg-text-muted)]">
+                            <th className="px-3 py-2">Framework</th>
+                            <th className="px-3 py-2">Control</th>
+                            <th className="px-3 py-2">Title</th>
+                            <th className="px-3 py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--cg-border)]">
+                          {reportData.compliance_summary.controls.map((ctrl) => (
+                            <tr key={`${ctrl.framework_code}-${ctrl.control_id}`}>
+                              <td className="px-3 py-2 font-medium">{ctrl.framework_name}</td>
+                              <td className="px-3 py-2 font-mono font-bold text-[var(--cg-primary)]">
+                                {ctrl.control_id}
+                              </td>
+                              <td className="px-3 py-2">{ctrl.title}</td>
+                              <td className="px-3 py-2">
+                                <StatusBadge status={ctrl.status} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
 
               <div className="flex flex-wrap justify-end gap-2 pt-1">
                 <Button variant="secondary" onClick={() => setSelectedReport(null)}>

@@ -108,10 +108,18 @@ export function StatusBadge({ status }: { status: string }) {
     upper === "COMPLETED" ||
     upper === "RESOLVED" ||
     upper === "APPROVED" ||
-    upper === "SUCCESS"
+    upper === "SUCCESS" ||
+    upper === "COMPLIANT" ||
+    upper === "PASS"
   ) {
     variant = "secure";
-  } else if (upper === "MISCONFIGURED" || upper === "FAILED" || upper === "REJECTED") {
+  } else if (
+    upper === "MISCONFIGURED" ||
+    upper === "FAILED" ||
+    upper === "REJECTED" ||
+    upper === "NON_COMPLIANT" ||
+    upper === "FAIL"
+  ) {
     variant = "critical";
   } else if (upper === "OPEN" || upper === "PENDING" || upper === "NOT_ASSESSED" || upper === "UNKNOWN") {
     variant = "warning";
