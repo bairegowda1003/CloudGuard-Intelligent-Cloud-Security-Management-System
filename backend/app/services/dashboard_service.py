@@ -176,6 +176,8 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
         RecentFindingItem(
             id=f.id,
             finding_code=f.finding_code,
+            source=f.source,
+            rule_id=f.rule_id,
             title=f.title,
             resource_name=f.resource.resource_name if f.resource else "Unknown",
             resource_type=f.resource.resource_type if f.resource else "UNKNOWN",

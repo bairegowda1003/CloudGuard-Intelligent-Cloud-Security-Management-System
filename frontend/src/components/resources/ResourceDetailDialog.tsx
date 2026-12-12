@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { SimulatedDataNotice } from "@/components/ui/states";
 import { formatDateTime, RESOURCE_TYPE_LABELS } from "@/lib/utils";
 import type { CloudResourceDetail } from "@/types/api";
@@ -72,9 +72,24 @@ export function ResourceDetailDialog({
             </div>
 
             <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                Simulated Configuration Snapshot
-              </h4>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                  Simulated Configuration Snapshot
+                </h4>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={resource.configuration_valid ? "secure" : "warning"}>
+                    {resource.configuration_valid
+                      ? "Config Validated"
+                      : "Config Validation Warning"}
+                  </Badge>
+                  <Badge variant="muted">LOCAL_SIMULATION</Badge>
+                </div>
+              </div>
+              {resource.validation_errors && resource.validation_errors.length > 0 && (
+                <div className="mb-2 rounded-lg border border-[var(--cg-warning)]/40 bg-[var(--cg-warning)]/12 p-2.5 text-[11px] text-[var(--cg-warning-text)]">
+                  Validation issues: {resource.validation_errors.join("; ")}
+                </div>
+              )}
               <pre className="overflow-x-auto rounded-xl border border-[var(--cg-border)] bg-[#0B1220] p-3.5 font-mono text-[11px] text-[#E2E8F0]">
                 {JSON.stringify(resource.configuration, null, 2)}
               </pre>
@@ -82,11 +97,11 @@ export function ResourceDetailDialog({
 
             <div>
               <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                Associated Seeded Findings ({resource.findings.length})
+                Associated Findings ({resource.findings.length})
               </h4>
               {resource.findings.length === 0 ? (
                 <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-xs text-[var(--cg-text-muted)]">
-                  No seeded findings recorded against this simulated resource.
+                  No findings recorded against this simulated resource.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -99,6 +114,19 @@ export function ResourceDetailDialog({
                         <span className="font-mono font-semibold text-[var(--cg-primary)]">
                           {f.finding_code}
                         </span>{" "}
+                        {f.rule_id && (
+                          <Badge variant="default" className="mr-1 px-1.5 py-0 text-[9px]">
+                            {f.rule_id}
+                          </Badge>
+                        )}
+                        {f.source && (
+                          <Badge
+                            variant={f.source === "ENGINE" ? "info" : "muted"}
+                            className="mr-1 px-1.5 py-0 text-[9px]"
+                          >
+                            {f.source}
+                          </Badge>
+                        )}
                         <span className="font-medium text-[var(--cg-text)]">{f.title}</span>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">

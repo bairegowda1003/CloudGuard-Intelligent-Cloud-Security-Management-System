@@ -1,6 +1,6 @@
 import { ArrowRight, History, PlusCircle, ShieldAlert, UserCog } from "lucide-react";
 import { Link } from "react-router-dom";
-import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -76,8 +76,18 @@ export function RecentFindingsAndActivity({
                     }
                   >
                     <td className="py-3 pr-3">
-                      <div className="font-mono text-[11px] font-semibold text-[var(--cg-primary)]">
-                        {f.finding_code}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-semibold text-[var(--cg-primary)]">
+                          {f.finding_code}
+                        </span>
+                        <Badge variant={f.source === "ENGINE" ? "info" : "muted"} className="px-1.5 py-0 text-[9px]">
+                          {f.source ?? "SEEDED"}
+                        </Badge>
+                        {f.rule_id && (
+                          <span className="font-mono text-[10px] text-[var(--cg-text-muted)]">
+                            {f.rule_id}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 font-medium text-[var(--cg-text)]">
                         {f.title}

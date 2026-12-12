@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { SimulatedDataNotice } from "@/components/ui/states";
 import { formatDateTime, RESOURCE_TYPE_LABELS } from "@/lib/utils";
 import type { SecurityFindingDetail } from "@/types/api";
@@ -37,15 +37,27 @@ export function FindingDetailDialog({
                 <span className="font-mono text-xs font-bold text-[var(--cg-primary)]">
                   {finding.finding_code}
                 </span>
+                {finding.rule_id && (
+                  <Badge variant="default">{finding.rule_id}</Badge>
+                )}
+                <Badge variant={finding.source === "ENGINE" ? "info" : "muted"}>
+                  {finding.source === "ENGINE" ? "ENGINE RULE" : "SEEDED"}
+                </Badge>
                 <SeverityBadge severity={finding.severity} />
                 <StatusBadge status={finding.status} />
-                <SimulatedDataNotice label="Seeded Finding" />
+                <SimulatedDataNotice label="Local Simulation" />
               </div>
               <DialogTitle className="mt-2">{finding.title}</DialogTitle>
               <DialogDescription>
                 Category: {finding.category} · Risk Score:{" "}
-                {finding.risk_score.toFixed(1)} / 10 · Detected{" "}
+                {finding.risk_score.toFixed(1)} / 10 · First detected{" "}
                 {formatDateTime(finding.detected_at)}
+                {finding.last_detected_at
+                  ? ` · Last detected ${formatDateTime(finding.last_detected_at)}`
+                  : ""}
+                {finding.resolved_at
+                  ? ` · Resolved ${formatDateTime(finding.resolved_at)}`
+                  : ""}
               </DialogDescription>
             </DialogHeader>
 
@@ -83,7 +95,9 @@ export function FindingDetailDialog({
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                Evidence Placeholder (Simulated Telemetry)
+                {finding.source === "ENGINE"
+                  ? "Rule Evaluation Evidence (LOCAL_SIMULATION)"
+                  : "Seeded Telemetry Evidence"}
               </h4>
               <pre className="overflow-x-auto rounded-xl border border-[var(--cg-border)] bg-[#0B1220] p-3.5 font-mono text-[11px] text-[#E2E8F0]">
                 {JSON.stringify(finding.evidence, null, 2)}
@@ -92,7 +106,7 @@ export function FindingDetailDialog({
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                Recommended Remediation (Phase 2 Preview)
+                Recommended Remediation (Local Simulation)
               </h4>
               <div className="rounded-xl border border-[var(--cg-success)]/35 bg-[var(--cg-success)]/12 p-3.5 text-xs leading-relaxed text-[var(--cg-text)]">
                 {finding.recommendation}

@@ -74,9 +74,9 @@ export function StatusBadge({ status }: { status: string }) {
     variant = "secure";
   } else if (upper === "MISCONFIGURED" || upper === "FAILED" || upper === "REJECTED") {
     variant = "critical";
-  } else if (upper === "OPEN" || upper === "PENDING") {
+  } else if (upper === "OPEN" || upper === "PENDING" || upper === "NOT_ASSESSED" || upper === "UNKNOWN") {
     variant = "warning";
-  } else if (upper === "IN_PROGRESS") {
+  } else if (upper === "IN_PROGRESS" || upper === "RUNNING") {
     variant = "info";
   }
   return <Badge variant={variant}>{upper.replace(/_/g, " ")}</Badge>;

@@ -1,4 +1,7 @@
 import type {
+  AssessmentRulesResponse,
+  AssessmentRunResponse,
+  AssessmentSummary,
   AuditLog,
   AuthLoginResponse,
   CloudResource,
@@ -11,6 +14,7 @@ import type {
   PaginatedResponse,
   RemediationAction,
   ReportsOverview,
+  ScanFindingSummary,
   ScanRun,
   ScanRunDetail,
   SecurityFinding,
@@ -154,6 +158,8 @@ export const api = {
     category?: string;
     status?: string;
     resource_type?: string;
+    source?: string;
+    rule_id?: string;
     page?: number;
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<SecurityFinding>>(`/findings${buildQuery(params)}`),
@@ -165,12 +171,28 @@ export const api = {
     search?: string;
     scan_status?: string;
     scan_type?: string;
+    scan_source?: string;
     page?: number;
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<ScanRun>>(`/scans${buildQuery(params)}`),
 
   getScanDetail: (scanId: number) =>
     requestJson<ScanRunDetail>(`/scans/${scanId}`),
+
+  getScanFindings: (scanId: number) =>
+    requestJson<ScanFindingSummary[]>(`/scans/${scanId}/findings`),
+
+  runAssessment: (params: { resource_type?: string; cloud_account_id?: number } = {}) =>
+    requestJson<AssessmentRunResponse>("/scans/assessment", {
+      method: "POST",
+      body: JSON.stringify(params),
+    }),
+
+  getAssessmentRules: () =>
+    requestJson<AssessmentRulesResponse>("/assessment/rules"),
+
+  getAssessmentSummary: () =>
+    requestJson<AssessmentSummary>("/assessment/summary"),
 
   getRemediations: (params: {
     search?: string;

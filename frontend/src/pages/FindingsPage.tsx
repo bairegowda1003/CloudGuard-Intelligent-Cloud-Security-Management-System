@@ -2,20 +2,24 @@ import { useCallback, useEffect, useState } from "react";
 import { Eye, Search, ShieldAlert } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { FindingDetailDialog } from "@/components/findings/FindingDetailDialog";
-import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
+import { TablePagination } from "@/components/ui/pagination";
 import {
   EmptyState,
   ErrorState,
   SimulatedDataNotice,
   TableLoadingState,
 } from "@/components/ui/states";
-import { TablePagination } from "@/components/ui/pagination";
 import { formatShortDate, RESOURCE_TYPE_LABELS } from "@/lib/utils";
 import { api } from "@/services/api";
-import type { SecurityFinding, SecurityFindingDetail } from "@/types/api";
+import type {
+  RuleCatalogueItem,
+  SecurityFinding,
+  SecurityFindingDetail,
+} from "@/types/api";
 
 export function FindingsPage() {
   const [searchParams] = useSearchParams();
@@ -32,6 +36,9 @@ export function FindingsPage() {
   const [category, setCategory] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [resourceType, setResourceType] = useState("ALL");
+  const [sourceFilter, setSourceFilter] = useState("ALL");
+  const [ruleIdFilter, setRuleIdFilter] = useState("ALL");
+  const [rules, setRules] = useState<RuleCatalogueItem[]>([]);
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -46,6 +53,13 @@ export function FindingsPage() {
     }
   }, [searchParams]);
 
+  useEffect(() => {
+    void api
+      .getAssessmentRules()
+      .then((res) => setRules(res.rules))
+      .catch(() => null);
+  }, []);
+
   const fetchFindings = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -56,6 +70,8 @@ export function FindingsPage() {
         category,
         status: statusFilter,
         resource_type: resourceType,
+        source: sourceFilter,
+        rule_id: ruleIdFilter,
         page,
         page_size: pageSize,
       });
@@ -69,7 +85,17 @@ export function FindingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, severity, category, statusFilter, resourceType, page, pageSize]);
+  }, [
+    search,
+    severity,
+    category,
+    statusFilter,
+    resourceType,
+    sourceFilter,
+    ruleIdFilter,
+    page,
+    pageSize,
+  ]);
 
   useEffect(() => {
     void fetchFindings();
@@ -97,11 +123,11 @@ export function FindingsPage() {
             <h2 className="font-display text-base font-bold text-[var(--cg-text)]">
               Security Findings Management
             </h2>
-            <SimulatedDataNotice label="Seeded Demonstration Findings" />
+            <SimulatedDataNotice label="LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION" />
           </div>
           <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-            Review seeded posture observations across simulated cloud resources.
-            Automated detection rules will be activated in Phase 2.
+            Inspect both rule-engine findings (ENGINE) and Phase 1 demonstration
+            records (SEEDED) stored in SQLite.
           </p>
         </div>
       </div>
@@ -115,8 +141,8 @@ export function FindingsPage() {
             </CardTitle>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="relative">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+            <div className="relative sm:col-span-2 lg:col-span-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--cg-text-muted)]" />
               <Input
                 value={search}
@@ -124,10 +150,41 @@ export function FindingsPage() {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search ID, title, resource..."
+                placeholder="Search ID, rule, resource..."
                 className="pl-8 text-xs"
               />
             </div>
+
+            <Select
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by finding source"
+              className="text-xs"
+            >
+              <option value="ALL">All Sources</option>
+              <option value="ENGINE">Engine Rules</option>
+              <option value="SEEDED">Seeded Demo</option>
+            </Select>
+
+            <Select
+              value={ruleIdFilter}
+              onChange={(e) => {
+                setRuleIdFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by rule ID"
+              className="text-xs"
+            >
+              <option value="ALL">All Rule IDs</option>
+              {rules.map((r) => (
+                <option key={r.rule_id} value={r.rule_id}>
+                  {r.rule_id}
+                </option>
+              ))}
+            </Select>
 
             <Select
               value={severity}
@@ -206,7 +263,7 @@ export function FindingsPage() {
           ) : findings.length === 0 ? (
             <EmptyState
               title="No findings match your filters"
-              description="Reset one or more severity, category, or status filters to inspect the seeded findings."
+              description="Reset one or more filters (or run the assessment engine in Scan History to generate ENGINE detections)."
               actionLabel="Reset Filters"
               onAction={() => {
                 setSearch("");
@@ -214,6 +271,8 @@ export function FindingsPage() {
                 setCategory("ALL");
                 setStatusFilter("ALL");
                 setResourceType("ALL");
+                setSourceFilter("ALL");
+                setRuleIdFilter("ALL");
                 setPage(1);
               }}
             />
@@ -221,81 +280,99 @@ export function FindingsPage() {
             <>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[var(--cg-border)] text-[11px] uppercase tracking-wider text-[var(--cg-text-muted)]">
-                    <th className="pb-3 pr-3 font-semibold">Finding ID</th>
-                    <th className="pb-3 pr-3 font-semibold">Title &amp; Recommendation</th>
-                    <th className="pb-3 pr-3 font-semibold">Resource</th>
-                    <th className="pb-3 pr-3 font-semibold">Category</th>
-                    <th className="pb-3 pr-3 font-semibold">Severity</th>
-                    <th className="pb-3 pr-3 font-semibold">Risk</th>
-                    <th className="pb-3 pr-3 font-semibold">Status</th>
-                    <th className="pb-3 pr-3 font-semibold">Detected</th>
-                    <th className="pb-3 text-right font-semibold">Details</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--cg-border)]">
-                  {findings.map((f) => (
-                    <tr
-                      key={f.id}
-                      className="hover:bg-[var(--cg-elevated)] transition-colors"
-                    >
-                      <td className="py-3.5 pr-3 font-mono font-bold text-[var(--cg-primary)]">
-                        {f.finding_code}
-                      </td>
-                      <td className="max-w-[300px] py-3.5 pr-3">
-                        <div className="font-semibold text-[var(--cg-text)]">{f.title}</div>
-                        <div className="mt-0.5 truncate text-[11px] text-[var(--cg-text-muted)]">
-                          {f.recommendation}
-                        </div>
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        <div className="font-medium text-[var(--cg-text)]">
-                          {f.resource_name}
-                        </div>
-                        <div className="text-[11px] text-[var(--cg-text-muted)]">
-                          {RESOURCE_TYPE_LABELS[f.resource_type] ?? f.resource_type}
-                        </div>
-                      </td>
-                      <td className="py-3.5 pr-3 text-[var(--cg-text-muted)]">{f.category}</td>
-                      <td className="py-3.5 pr-3">
-                        <SeverityBadge severity={f.severity} />
-                      </td>
-                      <td className="py-3.5 pr-3 font-mono font-bold text-[var(--cg-text)]">
-                        {f.risk_score.toFixed(1)}
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        <StatusBadge status={f.status} />
-                      </td>
-                      <td className="py-3.5 pr-3 text-[var(--cg-text-muted)]">
-                        {formatShortDate(f.detected_at)}
-                      </td>
-                      <td className="py-3.5 text-right">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => openDetail(f.id)}
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
-                        </Button>
-                      </td>
+                  <thead>
+                    <tr className="border-b border-[var(--cg-border)] text-[11px] uppercase tracking-wider text-[var(--cg-text-muted)]">
+                      <th className="pb-3 pr-3 font-semibold">Finding / Rule</th>
+                      <th className="pb-3 pr-3 font-semibold">Title &amp; Recommendation</th>
+                      <th className="pb-3 pr-3 font-semibold">Resource</th>
+                      <th className="pb-3 pr-3 font-semibold">Source</th>
+                      <th className="pb-3 pr-3 font-semibold">Severity</th>
+                      <th className="pb-3 pr-3 font-semibold">Risk</th>
+                      <th className="pb-3 pr-3 font-semibold">Status</th>
+                      <th className="pb-3 pr-3 font-semibold">Detected</th>
+                      <th className="pb-3 text-right font-semibold">Details</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <TablePagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              totalPages={totalPages}
-              onPageChange={setPage}
-              onPageSizeChange={(nextSize) => {
-                setPageSize(nextSize);
-                setPage(1);
-              }}
-            />
+                  </thead>
+                  <tbody className="divide-y divide-[var(--cg-border)]">
+                    {findings.map((f) => (
+                      <tr
+                        key={f.id}
+                        className="hover:bg-[var(--cg-elevated)] transition-colors"
+                      >
+                        <td className="py-3.5 pr-3">
+                          <div className="font-mono font-bold text-[var(--cg-primary)]">
+                            {f.finding_code}
+                          </div>
+                          {f.rule_id && (
+                            <div className="mt-0.5 font-mono text-[10px] font-semibold text-[var(--cg-text-muted)]">
+                              Rule: {f.rule_id}
+                            </div>
+                          )}
+                        </td>
+                        <td className="max-w-[280px] py-3.5 pr-3">
+                          <div className="font-semibold text-[var(--cg-text)]">
+                            {f.title}
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-[var(--cg-text-muted)]">
+                            {f.recommendation}
+                          </div>
+                        </td>
+                        <td className="py-3.5 pr-3">
+                          <div className="font-medium text-[var(--cg-text)]">
+                            {f.resource_name}
+                          </div>
+                          <div className="text-[11px] text-[var(--cg-text-muted)]">
+                            {RESOURCE_TYPE_LABELS[f.resource_type] ?? f.resource_type}
+                          </div>
+                        </td>
+                        <td className="py-3.5 pr-3">
+                          <Badge variant={f.source === "ENGINE" ? "info" : "muted"}>
+                            {f.source}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 pr-3">
+                          <SeverityBadge severity={f.severity} />
+                        </td>
+                        <td className="py-3.5 pr-3 font-mono font-bold text-[var(--cg-text)]">
+                          {f.risk_score.toFixed(1)}
+                        </td>
+                        <td className="py-3.5 pr-3">
+                          <StatusBadge status={f.status} />
+                        </td>
+                        <td className="py-3.5 pr-3 text-[var(--cg-text-muted)]">
+                          <div>{formatShortDate(f.detected_at)}</div>
+                          {f.last_detected_at && (
+                            <div className="text-[10px]">
+                              Last: {formatShortDate(f.last_detected_at)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 text-right">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openDetail(f.id)}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
+              />
             </>
           )}
         </CardContent>

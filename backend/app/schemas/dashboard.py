@@ -42,6 +42,8 @@ class ResourceSecurityOverviewPoint(BaseModel):
 class RecentFindingItem(BaseModel):
     id: int
     finding_code: str
+    source: str = "SEEDED"
+    rule_id: str | None = None
     title: str
     resource_name: str
     resource_type: str

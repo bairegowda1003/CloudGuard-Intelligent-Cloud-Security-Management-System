@@ -85,6 +85,8 @@ export interface ResourceSecurityOverviewPoint {
 export interface RecentFindingItem {
   id: number;
   finding_code: string;
+  source?: "SEEDED" | "ENGINE";
+  rule_id?: string | null;
   title: string;
   resource_name: string;
   resource_type: ResourceType;
@@ -133,9 +135,14 @@ export interface CloudResource {
 
 export interface CloudResourceDetail extends CloudResource {
   configuration: Record<string, unknown>;
+  configuration_valid: boolean;
+  validation_errors: string[];
+  environment_notice?: string;
   findings: Array<{
     id: number;
     finding_code: string;
+    source?: "SEEDED" | "ENGINE";
+    rule_id?: string | null;
     title: string;
     severity: Severity;
     status: FindingStatus;
@@ -152,6 +159,8 @@ export interface SecurityFinding {
   resource_type: ResourceType;
   resource_region: string;
   finding_code: string;
+  source: "SEEDED" | "ENGINE";
+  rule_id: string | null;
   title: string;
   category: string;
   severity: Severity;
@@ -159,8 +168,10 @@ export interface SecurityFinding {
   status: FindingStatus;
   recommendation: string;
   detected_at: string;
+  last_detected_at: string | null;
   resolved_at: string | null;
   is_simulated: boolean;
+  environment_notice?: string;
 }
 
 export interface SecurityFindingDetail extends SecurityFinding {
@@ -182,28 +193,42 @@ export interface ScanRun {
   account_name: string;
   scan_name: string;
   scan_type: string;
+  scan_source: "SEEDED" | "ASSESSMENT_ENGINE";
   scan_status: string;
   total_resources: number;
+  total_rules_evaluated: number;
   total_findings: number;
   critical_findings: number;
   high_findings: number;
   medium_findings: number;
   low_findings: number;
+  new_findings_count: number;
+  updated_findings_count: number;
+  resolved_findings_count: number;
+  not_assessed_count: number;
+  error_message: string | null;
   started_at: string;
   completed_at: string | null;
   is_simulated: boolean;
+  environment_notice?: string;
 }
 
 export interface ScanFindingSummary {
   id: number;
   finding_code: string;
+  source: "SEEDED" | "ENGINE";
+  rule_id: string | null;
+  event_type: string | null;
   title: string;
   resource_name: string;
+  resource_type: ResourceType;
   category: string;
   severity: Severity;
   risk_score: number;
   status: FindingStatus;
   detected_at: string;
+  last_detected_at: string | null;
+  resolved_at: string | null;
 }
 
 export interface ScanRunDetail extends ScanRun {
@@ -211,7 +236,53 @@ export interface ScanRunDetail extends ScanRun {
   region: string;
   environment_type: string;
   duration_seconds: number | null;
+  summary: Record<string, unknown>;
   findings: ScanFindingSummary[];
+}
+
+export interface AssessmentRunResponse extends ScanRun {
+  summary: Record<string, unknown>;
+}
+
+export interface RuleCatalogueItem {
+  rule_id: string;
+  rule_name: string;
+  resource_category: string;
+  category: string;
+  severity: Severity;
+  risk_score: number;
+  description: string;
+  recommendation: string;
+  enabled: boolean;
+}
+
+export interface AssessmentRulesResponse {
+  environment_notice: string;
+  total_rules: number;
+  rules: RuleCatalogueItem[];
+}
+
+export interface AssessmentSummary {
+  has_assessment: boolean;
+  environment_notice: string;
+  latest_scan_id: number | null;
+  latest_scan_name: string | null;
+  latest_status: string | null;
+  last_assessed_at: string | null;
+  resources_evaluated: number;
+  rules_evaluated: number;
+  rules_registered: number;
+  total_detected_in_latest_scan: number;
+  new_findings_count: number;
+  updated_findings_count: number;
+  resolved_findings_count: number;
+  not_assessed_count: number;
+  engine_open_findings: number;
+  engine_resolved_findings: number;
+  seeded_findings_total: number;
+  severity_distribution: Record<Severity, number>;
+  engine_posture_score: number | null;
+  error_message: string | null;
 }
 
 export interface RemediationAction {
