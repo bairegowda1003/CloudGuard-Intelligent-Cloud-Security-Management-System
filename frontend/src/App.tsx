@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -6,6 +6,7 @@ import {
   Routes,
 } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { LoadingState } from "@/components/ui/states";
 import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { FindingsPage } from "@/pages/FindingsPage";
@@ -16,40 +17,84 @@ import { ResourcesPage } from "@/pages/ResourcesPage";
 import { ScanHistoryPage } from "@/pages/ScanHistoryPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { WelcomePage } from "@/pages/WelcomePage";
-import type { DemoUser } from "@/types/api";
-
-const STORAGE_KEY = "cloudguard_phase1_demo_user";
-
-function loadStoredUser(): DemoUser | null {
-  try {
-    const raw =
-      localStorage.getItem(STORAGE_KEY) ?? sessionStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as DemoUser) : null;
-  } catch {
-    return null;
-  }
-}
+import {
+  api,
+  clearStoredAuthToken,
+  getStoredAuthToken,
+  setStoredAuthToken,
+  setUnauthorizedHandler,
+} from "@/services/api";
+import type { AuthLoginResponse, DemoUser } from "@/types/api";
 
 export function App() {
-  const [user, setUser] = useState<DemoUser | null>(() => loadStoredUser());
+  const [user, setUser] = useState<DemoUser | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(() =>
+    Boolean(getStoredAuthToken())
+  );
 
-  const handleLoginSuccess = (loggedInUser: DemoUser, remember: boolean) => {
-    setUser(loggedInUser);
-    const serialized = JSON.stringify(loggedInUser);
-    if (remember) {
-      localStorage.setItem(STORAGE_KEY, serialized);
-      sessionStorage.removeItem(STORAGE_KEY);
-    } else {
-      sessionStorage.setItem(STORAGE_KEY, serialized);
-      localStorage.removeItem(STORAGE_KEY);
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
+    const token = getStoredAuthToken();
+    if (!token) {
+      clearStoredAuthToken();
+      setAuthChecking(false);
+      return;
     }
+
+    let cancelled = false;
+    api
+      .getCurrentUser()
+      .then((verifiedUser) => {
+        if (!cancelled) {
+          setUser(verifiedUser);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          clearStoredAuthToken();
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAuthChecking(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLoginSuccess = (auth: AuthLoginResponse, remember: boolean) => {
+    setStoredAuthToken(auth.access_token, remember);
+    setUser(auth.user);
   };
 
   const handleLogout = () => {
+    const token = getStoredAuthToken();
+    if (token) {
+      void api.logout().catch(() => {
+        // Ignore network/expiry errors during client sign-out
+      });
+    }
+    clearStoredAuthToken();
     setUser(null);
-    localStorage.removeItem(STORAGE_KEY);
-    sessionStorage.removeItem(STORAGE_KEY);
   };
+
+  if (authChecking) {
+    return (
+      <div className="flex min-h-[100svh] w-full items-center justify-center bg-[var(--cg-bg)] text-[var(--cg-text)]">
+        <LoadingState message="Verifying CloudGuard authentication session..." />
+      </div>
+    );
+  }
 
   return (
     <BrowserRouter>

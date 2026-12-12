@@ -1,11 +1,13 @@
 import type {
   AuditLog,
+  AuthLoginResponse,
   CloudResource,
   CloudResourceDetail,
   DashboardAnalytics,
   DashboardSummary,
   DemoUser,
   HealthStatus,
+  LogoutResponse,
   PaginatedResponse,
   RemediationAction,
   ScanRun,
@@ -15,14 +17,67 @@ import type {
 } from "@/types/api";
 
 const API_BASE = "/api";
+const AUTH_TOKEN_KEY = "cloudguard_auth_token";
+const LEGACY_USER_KEY = "cloudguard_phase1_demo_user";
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function getStoredAuthToken(): string | null {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY) ?? sessionStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string, remember: boolean): void {
+  try {
+    localStorage.removeItem(LEGACY_USER_KEY);
+    sessionStorage.removeItem(LEGACY_USER_KEY);
+    if (remember) {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+      sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    } else {
+      sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage quota / privacy mode restrictions
+  }
+}
+
+export function clearStoredAuthToken(): void {
+  try {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    localStorage.removeItem(LEGACY_USER_KEY);
+    sessionStorage.removeItem(LEGACY_USER_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredAuthToken();
+  const headers = new Headers({
+    "Content-Type": "application/json",
+  });
+  if (init?.headers) {
+    new Headers(init.headers).forEach((value, key) => {
+      headers.set(key, value);
+    });
+  }
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
   const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
     ...init,
+    headers,
   });
 
   if (!response.ok) {
@@ -35,6 +90,12 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Ignore JSON parse error on non-JSON error bodies
     }
+
+    if (response.status === 401 && path !== "/auth/demo-login") {
+      clearStoredAuthToken();
+      unauthorizedHandler?.();
+    }
+
     throw new Error(message);
   }
 
@@ -56,9 +117,16 @@ export const api = {
   getHealth: () => requestJson<HealthStatus>("/health"),
 
   demoLogin: (email: string, password: string) =>
-    requestJson<DemoUser>("/auth/demo-login", {
+    requestJson<AuthLoginResponse>("/auth/demo-login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+    }),
+
+  getCurrentUser: () => requestJson<DemoUser>("/auth/me"),
+
+  logout: () =>
+    requestJson<LogoutResponse>("/auth/logout", {
+      method: "POST",
     }),
 
   getDashboardSummary: () => requestJson<DashboardSummary>("/dashboard/summary"),

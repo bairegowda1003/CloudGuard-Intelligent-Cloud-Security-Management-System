@@ -34,6 +34,17 @@ export interface DemoUser {
   is_demo: boolean;
 }
 
+export interface AuthLoginResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: DemoUser;
+}
+
+export interface LogoutResponse {
+  detail: string;
+}
+
 export interface DashboardSummary {
   environment_mode: string;
   cloud_connection_status: string;

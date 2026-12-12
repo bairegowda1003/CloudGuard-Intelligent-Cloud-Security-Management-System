@@ -13,10 +13,10 @@ import { Link } from "react-router-dom";
 import { CloudGuardInfrastructure3D } from "@/components/brand/CloudGuardInfrastructure3D";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { api } from "@/services/api";
-import type { DemoUser } from "@/types/api";
+import type { AuthLoginResponse } from "@/types/api";
 
 interface LoginPageProps {
-  onLoginSuccess: (user: DemoUser, remember: boolean) => void;
+  onLoginSuccess: (auth: AuthLoginResponse, remember: boolean) => void;
 }
 
 export function LoginPage({ onLoginSuccess }: LoginPageProps) {
@@ -33,8 +33,8 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
     setError(null);
     setLoading(true);
     try {
-      const user = await api.demoLogin(email, password);
-      onLoginSuccess(user, rememberMe);
+      const auth = await api.demoLogin(email, password);
+      onLoginSuccess(auth, rememberMe);
     } catch (err) {
       setError(
         err instanceof Error
