@@ -24,6 +24,8 @@ def list_findings(
     category: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     resource_type: str | None = Query(default=None),
+    source: str | None = Query(default=None),
+    rule_id: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -41,6 +43,7 @@ def list_findings(
                 SecurityFinding.finding_code.ilike(pattern),
                 SecurityFinding.title.ilike(pattern),
                 SecurityFinding.category.ilike(pattern),
+                SecurityFinding.rule_id.ilike(pattern),
                 CloudResource.resource_name.ilike(pattern),
             )
         )
@@ -52,6 +55,10 @@ def list_findings(
         query = query.filter(SecurityFinding.status == status_filter)
     if resource_type and resource_type != "ALL":
         query = query.filter(CloudResource.resource_type == resource_type)
+    if source and source != "ALL":
+        query = query.filter(SecurityFinding.source == source)
+    if rule_id and rule_id != "ALL":
+        query = query.filter(SecurityFinding.rule_id == rule_id)
 
     total = query.count()
     items_raw = (
@@ -70,6 +77,8 @@ def list_findings(
             resource_type=f.resource.resource_type if f.resource else "UNKNOWN",
             resource_region=f.resource.region if f.resource else "us-east-1",
             finding_code=f.finding_code,
+            source=f.source,
+            rule_id=f.rule_id,
             title=f.title,
             category=f.category,
             severity=f.severity,
@@ -77,8 +86,10 @@ def list_findings(
             status=f.status,
             recommendation=f.recommendation,
             detected_at=f.detected_at,
+            last_detected_at=f.last_detected_at,
             resolved_at=f.resolved_at,
             is_simulated=True,
+            environment_notice="LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION",
         )
         for f in items_raw
     ]
@@ -130,6 +141,8 @@ def get_finding_detail(finding_id: int, db: Session = Depends(get_db)) -> Securi
         resource_type=finding.resource.resource_type if finding.resource else "UNKNOWN",
         resource_region=finding.resource.region if finding.resource else "us-east-1",
         finding_code=finding.finding_code,
+        source=finding.source,
+        rule_id=finding.rule_id,
         title=finding.title,
         category=finding.category,
         severity=finding.severity,
@@ -137,8 +150,10 @@ def get_finding_detail(finding_id: int, db: Session = Depends(get_db)) -> Securi
         status=finding.status,
         recommendation=finding.recommendation,
         detected_at=finding.detected_at,
+        last_detected_at=finding.last_detected_at,
         resolved_at=finding.resolved_at,
         is_simulated=True,
+        environment_notice="LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION",
         description=finding.description,
         evidence=safe_json_loads(finding.evidence_json),
         scan_name=finding.scan_run.scan_name if finding.scan_run else "Seeded Scan",

@@ -290,7 +290,15 @@ html.cg-compact-tables table thead th {
     margin: 0 !important;
     padding: 0 !important;
     overflow: visible !important;
-    color: #0f172a !important;
+    color: #1e293b !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .cg-print-report * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .cg-print-report thead {

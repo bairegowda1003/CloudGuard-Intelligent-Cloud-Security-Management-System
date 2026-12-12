@@ -11,6 +11,8 @@ class SecurityFindingOut(BaseModel):
     resource_type: str
     resource_region: str
     finding_code: str
+    source: str = "SEEDED"
+    rule_id: str | None = None
     title: str
     category: str
     severity: str
@@ -18,8 +20,10 @@ class SecurityFindingOut(BaseModel):
     status: str
     recommendation: str
     detected_at: datetime
+    last_detected_at: datetime | None = None
     resolved_at: datetime | None
     is_simulated: bool = True
+    environment_notice: str = "LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION"
 
 
 class SecurityFindingDetailOut(SecurityFindingOut):

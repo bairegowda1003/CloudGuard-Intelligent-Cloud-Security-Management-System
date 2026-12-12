@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
 from app.database.session import get_db
+from app.engine.normalizer import normalize_resource_configuration
 from app.models import CloudResource, SecurityFinding
 from app.schemas.common import PaginatedResponse
 from app.schemas.resource import CloudResourceDetailOut, CloudResourceOut
@@ -111,10 +112,21 @@ def get_resource_detail(resource_id: int, db: Session = Depends(get_db)) -> Clou
         )
 
     open_count = sum(1 for f in resource.findings if f.status in ("OPEN", "IN_PROGRESS"))
+    normalized = normalize_resource_configuration(
+        resource_id=resource.id,
+        resource_name=resource.resource_name,
+        resource_type=resource.resource_type,
+        resource_identifier=resource.resource_identifier,
+        region=resource.region,
+        environment=resource.environment,
+        configuration_json=resource.configuration_json,
+    )
     findings_payload = [
         {
             "id": f.id,
             "finding_code": f.finding_code,
+            "source": f.source,
+            "rule_id": f.rule_id,
             "title": f.title,
             "severity": f.severity,
             "status": f.status,
@@ -144,5 +156,8 @@ def get_resource_detail(resource_id: int, db: Session = Depends(get_db)) -> Clou
         updated_at=resource.updated_at,
         is_simulated=True,
         configuration=safe_json_loads(resource.configuration_json),
+        configuration_valid=normalized.is_valid,
+        validation_errors=normalized.validation_errors,
+        environment_notice="LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION",
         findings=findings_payload,
     )

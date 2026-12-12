@@ -22,4 +22,7 @@ class CloudResourceOut(BaseModel):
 
 class CloudResourceDetailOut(CloudResourceOut):
     configuration: dict[str, Any]
+    configuration_valid: bool = True
+    validation_errors: list[str] = []
+    environment_notice: str = "LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION"
     findings: list[dict[str, Any]]
