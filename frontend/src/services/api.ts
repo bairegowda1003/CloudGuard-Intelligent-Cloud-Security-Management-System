@@ -10,10 +10,13 @@ import type {
   LogoutResponse,
   PaginatedResponse,
   RemediationAction,
+  ReportsOverview,
   ScanRun,
+  ScanRunDetail,
   SecurityFinding,
   SecurityFindingDetail,
   SettingsOverview,
+  UserPreferences,
 } from "@/types/api";
 
 const API_BASE = "/api";
@@ -166,6 +169,9 @@ export const api = {
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<ScanRun>>(`/scans${buildQuery(params)}`),
 
+  getScanDetail: (scanId: number) =>
+    requestJson<ScanRunDetail>(`/scans/${scanId}`),
+
   getRemediations: (params: {
     search?: string;
     approval_status?: string;
@@ -173,6 +179,30 @@ export const api = {
     page?: number;
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<RemediationAction>>(`/remediations${buildQuery(params)}`),
+
+  decideRemediation: (
+    remediationId: number,
+    decision: "APPROVED" | "REJECTED",
+    comment?: string
+  ) =>
+    requestJson<RemediationAction>(`/remediations/${remediationId}/decision`, {
+      method: "POST",
+      body: JSON.stringify({ decision, comment: comment || undefined }),
+    }),
+
+  applyRemediationSimulation: (
+    remediationId: number,
+    note?: string
+  ) =>
+    requestJson<RemediationAction>(`/remediations/${remediationId}/apply-simulation`, {
+      method: "POST",
+      body: JSON.stringify({
+        confirm_simulation: true,
+        note: note || undefined,
+      }),
+    }),
+
+  getReportsOverview: () => requestJson<ReportsOverview>("/reports/overview"),
 
   getAuditLogs: (params: {
     search?: string;
@@ -183,4 +213,10 @@ export const api = {
   } = {}) => requestJson<PaginatedResponse<AuditLog>>(`/audit-logs${buildQuery(params)}`),
 
   getSettings: () => requestJson<SettingsOverview>("/settings"),
+
+  updateSettingsPreferences: (prefs: UserPreferences) =>
+    requestJson<UserPreferences>("/settings/preferences", {
+      method: "POST",
+      body: JSON.stringify(prefs),
+    }),
 };

@@ -222,3 +222,91 @@ html.dark .cg-hero-backdrop {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--cg-text-muted);
 }
+
+/* Workspace Table Density Preference */
+html.cg-compact-tables table tbody td {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+html.cg-compact-tables table thead th {
+  padding-bottom: 0.45rem;
+}
+
+/* Clean PDF Print Layout */
+@media print {
+  @page {
+    size: auto;
+    margin: 10mm 12mm;
+  }
+
+  aside,
+  header,
+  [data-radix-portal],
+  .cg-no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root {
+    width: auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    --cg-bg: #ffffff;
+    --cg-surface: #ffffff;
+    --cg-elevated: #f8fafc;
+    --cg-text: #0f172a;
+    --cg-text-muted: #475569;
+    --cg-border: #cbd5e1;
+    --cg-shadow-sm: none;
+    --cg-shadow-md: none;
+    --cg-shadow-lg: none;
+  }
+
+  .cg-app-shell,
+  .cg-app-content,
+  .cg-app-main,
+  .cg-app-container {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .cg-print-report {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    color: #0f172a !important;
+  }
+
+  .cg-print-report thead {
+    display: table-header-group;
+  }
+
+  .cg-print-report tr,
+  .cg-print-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .cg-print-report h1,
+  .cg-print-report h2,
+  .cg-print-report h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}

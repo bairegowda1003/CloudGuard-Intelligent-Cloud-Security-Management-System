@@ -15,12 +15,12 @@ export function DialogContent({
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
-        className="fixed inset-0 z-50 backdrop-blur-xs"
+        className="cg-no-print fixed inset-0 z-50 backdrop-blur-xs"
         style={{ backgroundColor: "var(--cg-overlay)" }}
       />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 text-[var(--cg-text)] focus:outline-none max-h-[88vh] overflow-y-auto",
+          "cg-no-print fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 text-[var(--cg-text)] focus:outline-none max-h-[88vh] overflow-y-auto",
           className
         )}
         style={{ boxShadow: "var(--cg-shadow-lg)" }}

@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import Any
-from pydantic import BaseModel
+from typing import Any, Literal
+from pydantic import BaseModel, Field
 
 
 class RemediationActionOut(BaseModel):
@@ -21,3 +21,13 @@ class RemediationActionOut(BaseModel):
     execution_result: str | None
     created_at: datetime
     is_preview_only: bool = True
+
+
+class RemediationDecisionRequest(BaseModel):
+    decision: Literal["APPROVED", "REJECTED"]
+    comment: str | None = Field(default=None, max_length=500)
+
+
+class RemediationApplySimulationRequest(BaseModel):
+    confirm_simulation: bool = True
+    note: str | None = Field(default=None, max_length=500)

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/states";
 import { type ThemePreference, useTheme } from "@/context/ThemeContext";
+import { usePreferences } from "@/context/PreferencesContext";
 import { formatDateTime } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { SettingsOverview } from "@/types/api";
@@ -53,11 +54,17 @@ const THEME_OPTIONS: Array<{
 
 export function SettingsPage() {
   const { theme, resolvedTheme, setTheme } = useTheme();
+  const {
+    preferences,
+    saving: savingPreferences,
+    error: preferencesError,
+    updatePreferences,
+  } = usePreferences();
   const [data, setData] = useState<SettingsOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [compactTables, setCompactTables] = useState(false);
-  const [showDemoBadges, setShowDemoBadges] = useState(true);
+  const [prefFeedback, setPrefFeedback] = useState<string | null>(null);
+  const [prefSaveError, setPrefSaveError] = useState<string | null>(null);
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -77,6 +84,30 @@ export function SettingsPage() {
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  const handleTogglePreference = async (
+    field: "display_simulation_badges" | "compact_table_density",
+    value: boolean
+  ) => {
+    setPrefFeedback(null);
+    setPrefSaveError(null);
+    const next = {
+      ...preferences,
+      [field]: value,
+    };
+    try {
+      await updatePreferences(next);
+      setPrefFeedback("Workspace preferences saved to SQLite database.");
+      const refreshed = await api.getSettings();
+      setData(refreshed);
+    } catch (err) {
+      setPrefSaveError(
+        err instanceof Error
+          ? err.message
+          : "Unable to persist workspace preference."
+      );
+    }
+  };
 
   if (loading) {
     return <LoadingState message="Loading CloudGuard system configuration..." />;
@@ -258,10 +289,11 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Sliders className="h-4 w-4 text-[var(--cg-primary)]" />
-                Application Preferences (Local UI)
+                Application Preferences (SQLite Persisted)
               </CardTitle>
               <CardDescription>
-                Workspace display preferences stored locally in browser session
+                Saved per workspace in SQLite application_settings and preserved
+                across page reloads
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
@@ -271,13 +303,19 @@ export function SettingsPage() {
                     Display Simulation Context Badges
                   </div>
                   <div className="text-[11px] text-[var(--cg-text-muted)]">
-                    Clearly mark all seeded datasets across pages
+                    Show simulation context pills across dashboard and module headers
                   </div>
                 </div>
                 <input
                   type="checkbox"
-                  checked={showDemoBadges}
-                  onChange={(e) => setShowDemoBadges(e.target.checked)}
+                  checked={preferences.display_simulation_badges}
+                  disabled={savingPreferences}
+                  onChange={(e) =>
+                    void handleTogglePreference(
+                      "display_simulation_badges",
+                      e.target.checked
+                    )
+                  }
                   className="h-4 w-4 accent-[var(--cg-primary)]"
                 />
               </label>
@@ -288,16 +326,44 @@ export function SettingsPage() {
                     Compact Table Density
                   </div>
                   <div className="text-[11px] text-[var(--cg-text-muted)]">
-                    Prefer denser row spacing on wide monitors
+                    Use tighter vertical row padding across inventory, findings,
+                    scans, and audit tables
                   </div>
                 </div>
                 <input
                   type="checkbox"
-                  checked={compactTables}
-                  onChange={(e) => setCompactTables(e.target.checked)}
+                  checked={preferences.compact_table_density}
+                  disabled={savingPreferences}
+                  onChange={(e) =>
+                    void handleTogglePreference(
+                      "compact_table_density",
+                      e.target.checked
+                    )
+                  }
                   className="h-4 w-4 accent-[var(--cg-primary)]"
                 />
               </label>
+
+              {savingPreferences && (
+                <div className="text-[11px] font-medium text-[var(--cg-primary)]">
+                  Saving preferences to SQLite...
+                </div>
+              )}
+
+              {prefFeedback && !savingPreferences && !prefSaveError && (
+                <div className="rounded-lg border border-[var(--cg-success)]/35 bg-[var(--cg-success)]/10 px-3 py-2 text-[11px] font-medium text-[var(--cg-success)]">
+                  {prefFeedback}
+                </div>
+              )}
+
+              {(prefSaveError || preferencesError) && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[var(--cg-critical)]/40 bg-[var(--cg-critical)]/10 px-3 py-2 text-[11px] font-medium text-[var(--cg-critical)]"
+                >
+                  {prefSaveError ?? preferencesError}
+                </div>
+              )}
             </CardContent>
           </Card>
 

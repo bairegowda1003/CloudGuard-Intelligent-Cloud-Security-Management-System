@@ -11,6 +11,7 @@ import {
   SimulatedDataNotice,
   TableLoadingState,
 } from "@/components/ui/states";
+import { TablePagination } from "@/components/ui/pagination";
 import { formatShortDate, RESOURCE_TYPE_LABELS } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { CloudResource, CloudResourceDetail } from "@/types/api";
@@ -27,6 +28,9 @@ const RESOURCE_TABS = [
 export function ResourcesPage() {
   const [resources, setResources] = useState<CloudResource[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,11 +53,12 @@ export function ResourcesPage() {
         resource_type: resourceType,
         security_status: securityStatus,
         region,
-        page: 1,
-        page_size: 50,
+        page,
+        page_size: pageSize,
       });
       setResources(res.items);
       setTotal(res.total);
+      setTotalPages(res.total_pages);
     } catch (err) {
       setError(
         err instanceof Error
@@ -63,7 +68,7 @@ export function ResourcesPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, resourceType, securityStatus, region]);
+  }, [search, resourceType, securityStatus, region, page, pageSize]);
 
   useEffect(() => {
     void fetchResources();
@@ -105,7 +110,10 @@ export function ResourcesPage() {
           <button
             key={tab.key}
             type="button"
-            onClick={() => setResourceType(tab.key)}
+            onClick={() => {
+              setResourceType(tab.key);
+              setPage(1);
+            }}
             className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
               resourceType === tab.key
                 ? "border-[var(--cg-primary)] bg-[var(--cg-primary)] text-[#FFFFFF]"
@@ -129,7 +137,10 @@ export function ResourcesPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--cg-text-muted)]" />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search resource or ARN..."
                 className="pl-8 text-xs"
               />
@@ -137,7 +148,10 @@ export function ResourcesPage() {
 
             <Select
               value={securityStatus}
-              onChange={(e) => setSecurityStatus(e.target.value)}
+              onChange={(e) => {
+                setSecurityStatus(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by security status"
               className="text-xs"
             >
@@ -148,7 +162,10 @@ export function ResourcesPage() {
 
             <Select
               value={region}
-              onChange={(e) => setRegion(e.target.value)}
+              onChange={(e) => {
+                setRegion(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by region"
               className="text-xs"
             >
@@ -176,11 +193,13 @@ export function ResourcesPage() {
                 setResourceType("ALL");
                 setSecurityStatus("ALL");
                 setRegion("ALL");
+                setPage(1);
               }}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--cg-border)] text-[11px] uppercase tracking-wider text-[var(--cg-text-muted)]">
                     <th className="pb-3 pr-4 font-semibold">Resource Name</th>
@@ -245,6 +264,18 @@ export function ResourcesPage() {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+            />
+            </>
           )}
         </CardContent>
       </Card>

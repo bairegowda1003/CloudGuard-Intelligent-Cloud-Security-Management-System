@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { LoadingState } from "@/components/ui/states";
+import { PreferencesProvider } from "@/context/PreferencesContext";
 import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { FindingsPage } from "@/pages/FindingsPage";
@@ -97,8 +98,9 @@ export function App() {
   }
 
   return (
-    <BrowserRouter>
-      <Routes>
+    <PreferencesProvider isAuthenticated={Boolean(user)}>
+      <BrowserRouter>
+        <Routes>
         <Route
           path="/welcome"
           element={<WelcomePage isAuthenticated={Boolean(user)} />}
@@ -137,7 +139,8 @@ export function App() {
           </>
         )}
       </Routes>
-    </BrowserRouter>
+      </BrowserRouter>
+    </PreferencesProvider>
   );
 }
 

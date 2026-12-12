@@ -18,3 +18,23 @@ class ScanRunOut(BaseModel):
     started_at: datetime
     completed_at: datetime | None
     is_simulated: bool = True
+
+
+class ScanFindingSummaryOut(BaseModel):
+    id: int
+    finding_code: str
+    title: str
+    resource_name: str
+    category: str
+    severity: str
+    risk_score: float
+    status: str
+    detected_at: datetime
+
+
+class ScanRunDetailOut(ScanRunOut):
+    account_identifier: str
+    region: str
+    environment_type: str
+    duration_seconds: int | None
+    findings: list[ScanFindingSummaryOut]

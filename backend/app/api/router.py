@@ -7,6 +7,7 @@ from app.api.routes import (
     findings,
     health,
     remediations,
+    reports,
     resources,
     scans,
     settings,
@@ -20,5 +21,6 @@ api_router.include_router(resources.router)
 api_router.include_router(findings.router)
 api_router.include_router(scans.router)
 api_router.include_router(remediations.router)
+api_router.include_router(reports.router)
 api_router.include_router(audit_logs.router)
 api_router.include_router(settings.router)

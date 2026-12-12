@@ -1,8 +1,19 @@
 import { AlertTriangle, Database, Inbox, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { usePreferences } from "@/context/PreferencesContext";
 
-export function SimulatedDataNotice({ label = "Local Simulation Data" }: { label?: string }) {
+export function SimulatedDataNotice({
+  label = "Local Simulation Data",
+  alwaysShow = false,
+}: {
+  label?: string;
+  alwaysShow?: boolean;
+}) {
+  const { preferences } = usePreferences();
+  if (!alwaysShow && !preferences.display_simulation_badges) {
+    return null;
+  }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--cg-accent)]/35 bg-[var(--cg-accent)]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--cg-accent-text)]">
       <span className="h-1.5 w-1.5 rounded-full bg-[var(--cg-accent)]" />

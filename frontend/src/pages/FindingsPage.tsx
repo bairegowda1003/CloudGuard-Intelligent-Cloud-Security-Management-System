@@ -12,6 +12,7 @@ import {
   SimulatedDataNotice,
   TableLoadingState,
 } from "@/components/ui/states";
+import { TablePagination } from "@/components/ui/pagination";
 import { formatShortDate, RESOURCE_TYPE_LABELS } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { SecurityFinding, SecurityFindingDetail } from "@/types/api";
@@ -20,6 +21,9 @@ export function FindingsPage() {
   const [searchParams] = useSearchParams();
   const [findings, setFindings] = useState<SecurityFinding[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +40,10 @@ export function FindingsPage() {
 
   useEffect(() => {
     const q = searchParams.get("search");
-    if (q !== null) setSearch(q);
+    if (q !== null) {
+      setSearch(q);
+      setPage(1);
+    }
   }, [searchParams]);
 
   const fetchFindings = useCallback(async () => {
@@ -49,11 +56,12 @@ export function FindingsPage() {
         category,
         status: statusFilter,
         resource_type: resourceType,
-        page: 1,
-        page_size: 50,
+        page,
+        page_size: pageSize,
       });
       setFindings(res.items);
       setTotal(res.total);
+      setTotalPages(res.total_pages);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to fetch security findings."
@@ -61,7 +69,7 @@ export function FindingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, severity, category, statusFilter, resourceType]);
+  }, [search, severity, category, statusFilter, resourceType, page, pageSize]);
 
   useEffect(() => {
     void fetchFindings();
@@ -112,7 +120,10 @@ export function FindingsPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--cg-text-muted)]" />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search ID, title, resource..."
                 className="pl-8 text-xs"
               />
@@ -120,7 +131,10 @@ export function FindingsPage() {
 
             <Select
               value={severity}
-              onChange={(e) => setSeverity(e.target.value)}
+              onChange={(e) => {
+                setSeverity(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by severity"
               className="text-xs"
             >
@@ -133,7 +147,10 @@ export function FindingsPage() {
 
             <Select
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by category"
               className="text-xs"
             >
@@ -148,7 +165,10 @@ export function FindingsPage() {
 
             <Select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by status"
               className="text-xs"
             >
@@ -161,7 +181,10 @@ export function FindingsPage() {
 
             <Select
               value={resourceType}
-              onChange={(e) => setResourceType(e.target.value)}
+              onChange={(e) => {
+                setResourceType(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by resource type"
               className="text-xs"
             >
@@ -191,11 +214,13 @@ export function FindingsPage() {
                 setCategory("ALL");
                 setStatusFilter("ALL");
                 setResourceType("ALL");
+                setPage(1);
               }}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--cg-border)] text-[11px] uppercase tracking-wider text-[var(--cg-text-muted)]">
                     <th className="pb-3 pr-3 font-semibold">Finding ID</th>
@@ -260,6 +285,18 @@ export function FindingsPage() {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+            />
+            </>
           )}
         </CardContent>
       </Card>

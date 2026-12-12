@@ -194,6 +194,26 @@ export interface ScanRun {
   is_simulated: boolean;
 }
 
+export interface ScanFindingSummary {
+  id: number;
+  finding_code: string;
+  title: string;
+  resource_name: string;
+  category: string;
+  severity: Severity;
+  risk_score: number;
+  status: FindingStatus;
+  detected_at: string;
+}
+
+export interface ScanRunDetail extends ScanRun {
+  account_identifier: string;
+  region: string;
+  environment_type: string;
+  duration_seconds: number | null;
+  findings: ScanFindingSummary[];
+}
+
 export interface RemediationAction {
   id: number;
   finding_id: number;
@@ -235,6 +255,11 @@ export interface ApplicationSetting {
   updated_at: string;
 }
 
+export interface UserPreferences {
+  display_simulation_badges: boolean;
+  compact_table_density: boolean;
+}
+
 export interface SettingsOverview {
   environment_mode: string;
   cloud_connection_status: string;
@@ -251,4 +276,78 @@ export interface SettingsOverview {
     region: string;
   }>;
   settings: ApplicationSetting[];
+  preferences: UserPreferences;
+}
+
+export interface ReportsOverview {
+  generated_at: string;
+  generated_by: string;
+  environment_mode: string;
+  cloud_connection_status: string;
+  is_simulated: boolean;
+  security_score: number;
+  total_resources: number;
+  secure_resources: number;
+  misconfigured_resources: number;
+  total_scans: number;
+  latest_scan_name: string | null;
+  latest_scan_at: string | null;
+  resource_breakdown: Array<{
+    resource_type: ResourceType;
+    total: number;
+    secure: number;
+    misconfigured: number;
+  }>;
+  finding_summary: {
+    total: number;
+    open: number;
+    in_progress: number;
+    resolved: number;
+    accepted_risk: number;
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
+  remediation_summary: {
+    total: number;
+    pending: number;
+    approved_awaiting: number;
+    completed_simulated: number;
+    rejected: number;
+  };
+  resources: Array<{
+    id: number;
+    resource_name: string;
+    resource_type: ResourceType;
+    resource_identifier: string;
+    region: string;
+    environment: string;
+    security_status: string;
+    updated_at: string;
+  }>;
+  findings: Array<{
+    finding_code: string;
+    title: string;
+    resource_name: string;
+    resource_type: ResourceType;
+    category: string;
+    severity: Severity;
+    risk_score: number;
+    status: FindingStatus;
+    recommendation: string;
+    detected_at: string;
+  }>;
+  remediations: Array<{
+    id: number;
+    finding_code: string;
+    finding_severity: Severity;
+    resource_name: string;
+    proposed_action: string;
+    approval_status: "PENDING" | "APPROVED" | "REJECTED";
+    execution_status: "NOT_EXECUTED" | "SUCCESS" | "FAILED";
+    approved_by_name: string | null;
+    execution_result: string | null;
+    created_at: string;
+  }>;
 }

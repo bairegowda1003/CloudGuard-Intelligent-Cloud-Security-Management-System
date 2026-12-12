@@ -9,6 +9,7 @@ import {
   SimulatedDataNotice,
   TableLoadingState,
 } from "@/components/ui/states";
+import { TablePagination } from "@/components/ui/pagination";
 import { formatDateTime } from "@/lib/utils";
 import { api } from "@/services/api";
 import type { AuditLog } from "@/types/api";
@@ -16,6 +17,9 @@ import type { AuditLog } from "@/types/api";
 export function AuditLogsPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -28,11 +32,12 @@ export function AuditLogsPage() {
       const res = await api.getAuditLogs({
         search: search || undefined,
         entity_type: entityType,
-        page: 1,
-        page_size: 50,
+        page,
+        page_size: pageSize,
       });
       setLogs(res.items);
       setTotal(res.total);
+      setTotalPages(res.total_pages);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load audit logs."
@@ -40,7 +45,7 @@ export function AuditLogsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, entityType]);
+  }, [search, entityType, page, pageSize]);
 
   useEffect(() => {
     void fetchLogs();
@@ -75,7 +80,10 @@ export function AuditLogsPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--cg-text-muted)]" />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search action, entity, details..."
                 className="pl-8 text-xs"
               />
@@ -83,7 +91,10 @@ export function AuditLogsPage() {
 
             <Select
               value={entityType}
-              onChange={(e) => setEntityType(e.target.value)}
+              onChange={(e) => {
+                setEntityType(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by entity type"
               className="text-xs"
             >
@@ -111,11 +122,13 @@ export function AuditLogsPage() {
               onAction={() => {
                 setSearch("");
                 setEntityType("ALL");
+                setPage(1);
               }}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-[var(--cg-border)] text-[11px] uppercase tracking-wider text-[var(--cg-text-muted)]">
                     <th className="pb-3 pr-4 font-semibold">Timestamp</th>
@@ -165,6 +178,18 @@ export function AuditLogsPage() {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={totalPages}
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPage(1);
+              }}
+            />
+            </>
           )}
         </CardContent>
       </Card>

@@ -9,6 +9,16 @@ class ApplicationSettingOut(BaseModel):
     updated_at: datetime
 
 
+class UserPreferencesOut(BaseModel):
+    display_simulation_badges: bool = True
+    compact_table_density: bool = False
+
+
+class UserPreferencesUpdate(BaseModel):
+    display_simulation_badges: bool
+    compact_table_density: bool
+
+
 class SettingsOverviewResponse(BaseModel):
     environment_mode: str
     cloud_connection_status: str
@@ -17,3 +27,4 @@ class SettingsOverviewResponse(BaseModel):
     phase: str
     cloud_accounts: list[dict]
     settings: list[ApplicationSettingOut]
+    preferences: UserPreferencesOut
