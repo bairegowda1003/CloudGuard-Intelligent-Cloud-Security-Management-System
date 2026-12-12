@@ -16,7 +16,12 @@ class SecurityFindingOut(BaseModel):
     title: str
     category: str
     severity: str
+    priority: str = "P3"
+    priority_rank: int = 3
+    priority_label: str = "P3 – Medium"
     risk_score: float
+    risk_factors: dict[str, Any] = {}
+    risk_reasons: list[str] = []
     status: str
     recommendation: str
     detected_at: datetime

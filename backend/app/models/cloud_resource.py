@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -25,6 +25,12 @@ class CloudResource(Base):
     environment: Mapped[str] = mapped_column(String(50), nullable=False, default="Simulation", index=True)
     configuration_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     security_status: Mapped[str] = mapped_column(String(40), nullable=False, default="SECURE", index=True)
+    risk_score: Mapped[float] = mapped_column(
+        Float, nullable=False, default=0.0, server_default="0.0", index=True
+    )
+    risk_factors_json: Mapped[str] = mapped_column(
+        Text, nullable=False, default="{}", server_default="{}"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

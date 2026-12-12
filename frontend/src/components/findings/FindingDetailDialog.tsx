@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, PriorityBadge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { SimulatedDataNotice } from "@/components/ui/states";
 import { formatDateTime, RESOURCE_TYPE_LABELS } from "@/lib/utils";
 import type { SecurityFindingDetail } from "@/types/api";
@@ -43,14 +43,15 @@ export function FindingDetailDialog({
                 <Badge variant={finding.source === "ENGINE" ? "info" : "muted"}>
                   {finding.source === "ENGINE" ? "ENGINE RULE" : "SEEDED"}
                 </Badge>
+                <PriorityBadge priority={finding.priority} />
                 <SeverityBadge severity={finding.severity} />
                 <StatusBadge status={finding.status} />
                 <SimulatedDataNotice label="Local Simulation" />
               </div>
               <DialogTitle className="mt-2">{finding.title}</DialogTitle>
               <DialogDescription>
-                Category: {finding.category} · Risk Score:{" "}
-                {finding.risk_score.toFixed(1)} / 10 · First detected{" "}
+                Category: {finding.category} · Finding Risk Score:{" "}
+                {finding.risk_score.toFixed(1)} / 10 ({finding.priority_label ?? finding.priority ?? "P3"}) · First detected{" "}
                 {formatDateTime(finding.detected_at)}
                 {finding.last_detected_at
                   ? ` · Last detected ${formatDateTime(finding.last_detected_at)}`
@@ -92,6 +93,22 @@ export function FindingDetailDialog({
                 {finding.description}
               </p>
             </div>
+
+            {finding.risk_reasons && finding.risk_reasons.length > 0 && (
+              <div>
+                <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                  Contextual Risk Score Rationale ({finding.risk_score.toFixed(1)} / 10 · {finding.priority ?? "P3"})
+                </h4>
+                <ul className="space-y-1.5 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3.5 text-xs text-[var(--cg-text)]">
+                  {finding.risk_reasons.map((reason, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--cg-primary)]" />
+                      <span>{reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">

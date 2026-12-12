@@ -14,6 +14,7 @@ import type {
   PaginatedResponse,
   RemediationAction,
   ReportsOverview,
+  S3BucketEditableConfig,
   ScanFindingSummary,
   ScanRun,
   ScanRunDetail,
@@ -145,6 +146,7 @@ export const api = {
     security_status?: string;
     region?: string;
     environment?: string;
+    sort_by?: string;
     page?: number;
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<CloudResource>>(`/resources${buildQuery(params)}`),
@@ -152,14 +154,25 @@ export const api = {
   getResourceDetail: (resourceId: number) =>
     requestJson<CloudResourceDetail>(`/resources/${resourceId}`),
 
+  updateResourceConfiguration: (
+    resourceId: number,
+    configuration: S3BucketEditableConfig
+  ) =>
+    requestJson<CloudResourceDetail>(`/resources/${resourceId}/configuration`, {
+      method: "POST",
+      body: JSON.stringify({ configuration }),
+    }),
+
   getFindings: (params: {
     search?: string;
     severity?: string;
+    priority?: string;
     category?: string;
     status?: string;
     resource_type?: string;
     source?: string;
     rule_id?: string;
+    sort_by?: string;
     page?: number;
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<SecurityFinding>>(`/findings${buildQuery(params)}`),

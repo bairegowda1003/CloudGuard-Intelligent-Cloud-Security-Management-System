@@ -70,7 +70,7 @@ export function DashboardCharts({
         <CardHeader>
           <CardTitle>Security Posture Trend</CardTitle>
           <CardDescription>
-            Risk score &amp; findings progression across seeded scan snapshots
+            Scan Risk Index (0–100) &amp; findings across historical and engine scans
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -103,7 +103,7 @@ export function DashboardCharts({
                 <Line
                   type="monotone"
                   dataKey="risk_score"
-                  name="Risk Score"
+                  name="Scan Risk Index (0–100)"
                   stroke={primaryColor}
                   strokeWidth={2.5}
                   dot={{ r: 4, fill: primaryColor, stroke: surfaceBg, strokeWidth: 2 }}

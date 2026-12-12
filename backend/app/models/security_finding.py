@@ -20,6 +20,10 @@ class SecurityFinding(Base):
             "source IN ('SEEDED', 'ENGINE')",
             name="ck_security_findings_source",
         ),
+        CheckConstraint(
+            "priority IN ('P1', 'P2', 'P3', 'P4')",
+            name="ck_security_findings_priority",
+        ),
         Index(
             "uq_security_findings_engine_resource_rule",
             "resource_id",
@@ -46,6 +50,15 @@ class SecurityFinding(Base):
     category: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     severity: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     risk_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    priority: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="P3", server_default="P3", index=True
+    )
+    priority_rank: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=3, server_default="3", index=True
+    )
+    risk_factors_json: Mapped[str] = mapped_column(
+        Text, nullable=False, default="{}", server_default="{}"
+    )
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="OPEN", index=True)
     evidence_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     recommendation: Mapped[str] = mapped_column(Text, nullable=False)

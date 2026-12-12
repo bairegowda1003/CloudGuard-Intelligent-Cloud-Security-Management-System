@@ -226,19 +226,20 @@ export function DashboardPage() {
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-2.5">
-                <div className="text-[11px] text-[var(--cg-text-muted)]">Severity (C/H/M/L)</div>
+                <div className="text-[11px] text-[var(--cg-text-muted)]">
+                  Priority (P1–P4)
+                </div>
                 <div className="mt-0.5 font-mono text-xs font-bold text-[var(--cg-text)]">
-                  {assessmentSummary.severity_distribution.CRITICAL}/
-                  {assessmentSummary.severity_distribution.HIGH}/
-                  {assessmentSummary.severity_distribution.MEDIUM}/
-                  {assessmentSummary.severity_distribution.LOW}
+                  {assessmentSummary.priority_distribution
+                    ? `${assessmentSummary.priority_distribution.P1 ?? 0}/${assessmentSummary.priority_distribution.P2 ?? 0}/${assessmentSummary.priority_distribution.P3 ?? 0}/${assessmentSummary.priority_distribution.P4 ?? 0}`
+                    : `${assessmentSummary.severity_distribution.CRITICAL}/${assessmentSummary.severity_distribution.HIGH}/${assessmentSummary.severity_distribution.MEDIUM}/${assessmentSummary.severity_distribution.LOW}`}
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-2.5">
-                <div className="text-[11px] text-[var(--cg-text-muted)]">Engine Posture</div>
+                <div className="text-[11px] text-[var(--cg-text-muted)]">Engine Posture (0–100%)</div>
                 <div className="mt-0.5 font-display text-base font-bold text-[var(--cg-success)]">
                   {assessmentSummary.engine_posture_score !== null
-                    ? `${assessmentSummary.engine_posture_score}%`
+                    ? `${assessmentSummary.engine_posture_score.toFixed(1)}%`
                     : "Not Assessed"}
                 </div>
               </div>

@@ -9,6 +9,7 @@ from app.models import CloudResource, SecurityFinding
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import SecurityFindingDetailOut, SecurityFindingOut
 from app.services.dashboard_service import safe_json_loads
+from app.services.risk_scoring_service import PRIORITY_LABELS
 
 router = APIRouter(
     prefix="/findings",
@@ -17,15 +18,25 @@ router = APIRouter(
 )
 
 
+def _extract_risk_fields(finding: SecurityFinding) -> tuple[str, dict, list[str]]:
+    priority = finding.priority if finding.priority in PRIORITY_LABELS else "P3"
+    risk_factors = safe_json_loads(finding.risk_factors_json)
+    raw_reasons = risk_factors.get("reasons", []) if isinstance(risk_factors, dict) else []
+    risk_reasons = [str(r) for r in raw_reasons] if isinstance(raw_reasons, list) else []
+    return priority, risk_factors, risk_reasons
+
+
 @router.get("", response_model=PaginatedResponse[SecurityFindingOut])
 def list_findings(
     search: str | None = Query(default=None),
     severity: str | None = Query(default=None),
+    priority: str | None = Query(default=None),
     category: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     resource_type: str | None = Query(default=None),
     source: str | None = Query(default=None),
     rule_id: str | None = Query(default=None),
+    sort_by: str = Query(default="priority"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -49,6 +60,8 @@ def list_findings(
         )
     if severity and severity != "ALL":
         query = query.filter(SecurityFinding.severity == severity)
+    if priority and priority != "ALL":
+        query = query.filter(SecurityFinding.priority == priority)
     if category and category != "ALL":
         query = query.filter(SecurityFinding.category == category)
     if status_filter and status_filter != "ALL":
@@ -61,38 +74,57 @@ def list_findings(
         query = query.filter(SecurityFinding.rule_id == rule_id)
 
     total = query.count()
+    if sort_by == "risk_score":
+        order_clauses = (
+            SecurityFinding.risk_score.desc(),
+            SecurityFinding.priority_rank.asc(),
+            SecurityFinding.detected_at.desc(),
+        )
+    else:
+        order_clauses = (
+            SecurityFinding.priority_rank.asc(),
+            SecurityFinding.risk_score.desc(),
+            SecurityFinding.detected_at.desc(),
+        )
     items_raw = (
-        query.order_by(SecurityFinding.risk_score.desc(), SecurityFinding.detected_at.desc())
+        query.order_by(*order_clauses)
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )
 
-    items = [
-        SecurityFindingOut(
-            id=f.id,
-            scan_run_id=f.scan_run_id,
-            resource_id=f.resource_id,
-            resource_name=f.resource.resource_name if f.resource else "Unknown",
-            resource_type=f.resource.resource_type if f.resource else "UNKNOWN",
-            resource_region=f.resource.region if f.resource else "us-east-1",
-            finding_code=f.finding_code,
-            source=f.source,
-            rule_id=f.rule_id,
-            title=f.title,
-            category=f.category,
-            severity=f.severity,
-            risk_score=f.risk_score,
-            status=f.status,
-            recommendation=f.recommendation,
-            detected_at=f.detected_at,
-            last_detected_at=f.last_detected_at,
-            resolved_at=f.resolved_at,
-            is_simulated=True,
-            environment_notice="LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION",
+    items = []
+    for f in items_raw:
+        pri, risk_factors, risk_reasons = _extract_risk_fields(f)
+        items.append(
+            SecurityFindingOut(
+                id=f.id,
+                scan_run_id=f.scan_run_id,
+                resource_id=f.resource_id,
+                resource_name=f.resource.resource_name if f.resource else "Unknown",
+                resource_type=f.resource.resource_type if f.resource else "UNKNOWN",
+                resource_region=f.resource.region if f.resource else "us-east-1",
+                finding_code=f.finding_code,
+                source=f.source,
+                rule_id=f.rule_id,
+                title=f.title,
+                category=f.category,
+                severity=f.severity,
+                priority=pri,
+                priority_rank=f.priority_rank,
+                priority_label=PRIORITY_LABELS[pri],
+                risk_score=f.risk_score,
+                risk_factors=risk_factors,
+                risk_reasons=risk_reasons,
+                status=f.status,
+                recommendation=f.recommendation,
+                detected_at=f.detected_at,
+                last_detected_at=f.last_detected_at,
+                resolved_at=f.resolved_at,
+                is_simulated=True,
+                environment_notice="LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION",
+            )
         )
-        for f in items_raw
-    ]
 
     total_pages = max(1, math.ceil(total / page_size))
     return PaginatedResponse(
@@ -133,6 +165,8 @@ def get_finding_detail(finding_id: int, db: Session = Depends(get_db)) -> Securi
         for r in finding.remediation_actions
     ]
 
+    pri, risk_factors, risk_reasons = _extract_risk_fields(finding)
+
     return SecurityFindingDetailOut(
         id=finding.id,
         scan_run_id=finding.scan_run_id,
@@ -146,7 +180,12 @@ def get_finding_detail(finding_id: int, db: Session = Depends(get_db)) -> Securi
         title=finding.title,
         category=finding.category,
         severity=finding.severity,
+        priority=pri,
+        priority_rank=finding.priority_rank,
+        priority_label=PRIORITY_LABELS[pri],
         risk_score=finding.risk_score,
+        risk_factors=risk_factors,
+        risk_reasons=risk_reasons,
         status=finding.status,
         recommendation=finding.recommendation,
         detected_at=finding.detected_at,

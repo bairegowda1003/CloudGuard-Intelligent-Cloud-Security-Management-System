@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Eye, Search, ShieldAlert } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { FindingDetailDialog } from "@/components/findings/FindingDetailDialog";
-import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, PriorityBadge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
@@ -33,6 +33,7 @@ export function FindingsPage() {
 
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [severity, setSeverity] = useState("ALL");
+  const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [category, setCategory] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [resourceType, setResourceType] = useState("ALL");
@@ -67,11 +68,13 @@ export function FindingsPage() {
       const res = await api.getFindings({
         search: search || undefined,
         severity,
+        priority: priorityFilter,
         category,
         status: statusFilter,
         resource_type: resourceType,
         source: sourceFilter,
         rule_id: ruleIdFilter,
+        sort_by: "priority",
         page,
         page_size: pageSize,
       });
@@ -88,6 +91,7 @@ export function FindingsPage() {
   }, [
     search,
     severity,
+    priorityFilter,
     category,
     statusFilter,
     resourceType,
@@ -126,8 +130,8 @@ export function FindingsPage() {
             <SimulatedDataNotice label="LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION" />
           </div>
           <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-            Inspect both rule-engine findings (ENGINE) and Phase 1 demonstration
-            records (SEEDED) stored in SQLite.
+            Prioritized P1–P4 findings scored on a contextual 0–10 Finding Risk
+            Score scale across ENGINE rules and SEEDED demonstration records.
           </p>
         </div>
       </div>
@@ -141,7 +145,7 @@ export function FindingsPage() {
             </CardTitle>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
             <div className="relative sm:col-span-2 lg:col-span-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--cg-text-muted)]" />
               <Input
@@ -184,6 +188,22 @@ export function FindingsPage() {
                   {r.rule_id}
                 </option>
               ))}
+            </Select>
+
+            <Select
+              value={priorityFilter}
+              onChange={(e) => {
+                setPriorityFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by priority"
+              className="text-xs"
+            >
+              <option value="ALL">All Priorities</option>
+              <option value="P1">P1 – Critical</option>
+              <option value="P2">P2 – High</option>
+              <option value="P3">P3 – Medium</option>
+              <option value="P4">P4 – Low</option>
             </Select>
 
             <Select
@@ -268,6 +288,7 @@ export function FindingsPage() {
               onAction={() => {
                 setSearch("");
                 setSeverity("ALL");
+                setPriorityFilter("ALL");
                 setCategory("ALL");
                 setStatusFilter("ALL");
                 setResourceType("ALL");
@@ -286,8 +307,9 @@ export function FindingsPage() {
                       <th className="pb-3 pr-3 font-semibold">Title &amp; Recommendation</th>
                       <th className="pb-3 pr-3 font-semibold">Resource</th>
                       <th className="pb-3 pr-3 font-semibold">Source</th>
+                      <th className="pb-3 pr-3 font-semibold">Priority</th>
                       <th className="pb-3 pr-3 font-semibold">Severity</th>
-                      <th className="pb-3 pr-3 font-semibold">Risk</th>
+                      <th className="pb-3 pr-3 font-semibold">Risk (/10)</th>
                       <th className="pb-3 pr-3 font-semibold">Status</th>
                       <th className="pb-3 pr-3 font-semibold">Detected</th>
                       <th className="pb-3 text-right font-semibold">Details</th>
@@ -314,7 +336,7 @@ export function FindingsPage() {
                             {f.title}
                           </div>
                           <div className="mt-0.5 truncate text-[11px] text-[var(--cg-text-muted)]">
-                            {f.recommendation}
+                            {f.risk_reasons?.[0] ?? f.recommendation}
                           </div>
                         </td>
                         <td className="py-3.5 pr-3">
@@ -329,6 +351,9 @@ export function FindingsPage() {
                           <Badge variant={f.source === "ENGINE" ? "info" : "muted"}>
                             {f.source}
                           </Badge>
+                        </td>
+                        <td className="py-3.5 pr-3">
+                          <PriorityBadge priority={f.priority} />
                         </td>
                         <td className="py-3.5 pr-3">
                           <SeverityBadge severity={f.severity} />

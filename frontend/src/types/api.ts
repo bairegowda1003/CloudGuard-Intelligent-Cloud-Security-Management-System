@@ -1,4 +1,5 @@
 export type Severity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+export type PriorityLevel = "P1" | "P2" | "P3" | "P4";
 export type FindingStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | "ACCEPTED_RISK";
 export type ResourceType =
   | "S3_BUCKET"
@@ -49,6 +50,7 @@ export interface DashboardSummary {
   environment_mode: string;
   cloud_connection_status: string;
   is_simulated_data: boolean;
+  scoring_source?: "ENGINE" | "SEEDED";
   total_resources: number;
   secure_resources: number;
   misconfigured_resources: number;
@@ -57,6 +59,9 @@ export interface DashboardSummary {
   medium_findings: number;
   low_findings: number;
   open_findings: number;
+  seeded_open_findings?: number;
+  engine_open_findings?: number;
+  priority_distribution?: Record<PriorityLevel, number>;
   security_score: number;
   last_scan_at: string | null;
   pending_remediations: number;
@@ -92,6 +97,8 @@ export interface RecentFindingItem {
   resource_type: ResourceType;
   category: string;
   severity: Severity;
+  priority?: PriorityLevel;
+  priority_rank?: number;
   risk_score: number;
   status: FindingStatus;
   detected_at: string;
@@ -109,6 +116,8 @@ export interface RecentActivityItem {
 
 export interface DashboardAnalytics {
   is_simulated_data: boolean;
+  scoring_source?: "ENGINE" | "SEEDED";
+  priority_distribution?: Record<PriorityLevel, number>;
   findings_by_severity: SeverityCountPoint[];
   risk_trend: RiskTrendPoint[];
   resource_security_overview: ResourceSecurityOverviewPoint[];
@@ -128,9 +137,22 @@ export interface CloudResource {
   environment: string;
   security_status: string;
   open_findings_count: number;
+  risk_score?: number;
+  risk_grade?: string;
+  highest_priority?: PriorityLevel | null;
+  risk_reasons?: string[];
   created_at: string;
   updated_at: string;
   is_simulated: boolean;
+}
+
+export interface S3BucketEditableConfig {
+  simulated: true;
+  public_access_block: boolean;
+  acl: "private" | "public-read";
+  encryption: "NONE" | "AES256" | "AWS_KMS";
+  versioning: "Enabled" | "Suspended";
+  server_access_logging: boolean;
 }
 
 export interface CloudResourceDetail extends CloudResource {
@@ -145,6 +167,7 @@ export interface CloudResourceDetail extends CloudResource {
     rule_id?: string | null;
     title: string;
     severity: Severity;
+    priority?: PriorityLevel;
     status: FindingStatus;
     risk_score: number;
     detected_at: string;
@@ -164,7 +187,21 @@ export interface SecurityFinding {
   title: string;
   category: string;
   severity: Severity;
+  priority?: PriorityLevel;
+  priority_rank?: number;
+  priority_label?: string;
   risk_score: number;
+  risk_factors?: {
+    scale?: string;
+    base_score?: number;
+    final_score?: number;
+    priority?: PriorityLevel;
+    priority_label?: string;
+    is_publicly_exposed?: boolean;
+    adjustments?: Array<{ factor: string; delta: number; reason: string }>;
+    reasons?: string[];
+  };
+  risk_reasons?: string[];
   status: FindingStatus;
   recommendation: string;
   detected_at: string;
@@ -281,6 +318,7 @@ export interface AssessmentSummary {
   engine_resolved_findings: number;
   seeded_findings_total: number;
   severity_distribution: Record<Severity, number>;
+  priority_distribution?: Record<PriorityLevel, number>;
   engine_posture_score: number | null;
   error_message: string | null;
 }

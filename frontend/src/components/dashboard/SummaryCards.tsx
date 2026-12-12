@@ -18,6 +18,16 @@ import type { DashboardSummary } from "@/types/api";
 export function SummaryCards({ summary }: { summary: DashboardSummary }) {
   const prefersReducedMotion = useReducedMotion();
 
+  const sourceLabel =
+    summary.scoring_source === "ENGINE"
+      ? "Engine Assessment Posture (0–100%)"
+      : "Seeded Posture Benchmark (0–100%)";
+
+  const pri = summary.priority_distribution;
+  const priLine = pri
+    ? `P1: ${pri.P1 ?? 0} · P2: ${pri.P2 ?? 0} · P3: ${pri.P3 ?? 0} · P4: ${pri.P4 ?? 0}`
+    : `${summary.critical_findings} critical · ${summary.high_findings} high · ${summary.medium_findings} med · ${summary.low_findings} low`;
+
   const cards = [
     {
       title: "Total Cloud Resources",
@@ -27,23 +37,23 @@ export function SummaryCards({ summary }: { summary: DashboardSummary }) {
       iconStyle: "text-[var(--cg-primary)] bg-[var(--cg-primary)]/12",
     },
     {
-      title: "Security Findings",
+      title: `Security Findings (${summary.scoring_source ?? "SEEDED"})`,
       value: summary.open_findings,
-      subtitle: `${summary.critical_findings} critical · ${summary.high_findings} high · ${summary.medium_findings} med · ${summary.low_findings} low`,
+      subtitle: priLine,
       icon: ShieldAlert,
       iconStyle: "text-[var(--cg-warning)] bg-[var(--cg-warning)]/15",
     },
     {
-      title: "Critical Risks",
-      value: summary.critical_findings,
-      subtitle: "Immediate triage priority (simulated)",
+      title: "Critical / P1 Risks",
+      value: `${summary.critical_findings}${pri ? ` / P1:${pri.P1 ?? 0}` : ""}`,
+      subtitle: `${summary.high_findings} high · Immediate triage priority (simulated)`,
       icon: AlertOctagon,
       iconStyle: "text-[var(--cg-critical)] bg-[var(--cg-critical)]/12",
     },
     {
-      title: "Security Posture Score",
-      value: `${summary.security_score}%`,
-      subtitle: "Seeded posture benchmark",
+      title: "Security Posture (0–100%)",
+      value: `${summary.security_score.toFixed(1)}%`,
+      subtitle: sourceLabel,
       icon: Gauge,
       iconStyle: "text-[var(--cg-success)] bg-[var(--cg-success)]/12",
     },

@@ -21,6 +21,10 @@ from app.schemas.dashboard import (
     RiskTrendPoint,
     SeverityCountPoint,
 )
+from app.services.risk_scoring_service import (
+    calculate_scan_risk_index,
+    get_posture_metrics,
+)
 
 RESOURCE_TYPE_LABELS = {
     "S3_BUCKET": "S3 Buckets",
@@ -51,18 +55,13 @@ def get_dashboard_summary(db: Session) -> DashboardSummaryResponse:
     )
     misconfigured_resources = max(0, total_resources - secure_resources)
 
-    open_statuses = ("OPEN", "IN_PROGRESS")
-    severity_counts = dict(
-        db.query(SecurityFinding.severity, func.count(SecurityFinding.id))
-        .filter(SecurityFinding.status.in_(open_statuses))
-        .group_by(SecurityFinding.severity)
-        .all()
-    )
-    critical_findings = severity_counts.get("CRITICAL", 0)
-    high_findings = severity_counts.get("HIGH", 0)
-    medium_findings = severity_counts.get("MEDIUM", 0)
-    low_findings = severity_counts.get("LOW", 0)
-    open_findings = critical_findings + high_findings + medium_findings + low_findings
+    metrics = get_posture_metrics(db)
+    sev_counts = metrics["severity_counts"]
+    critical_findings = sev_counts.get("CRITICAL", 0)
+    high_findings = sev_counts.get("HIGH", 0)
+    medium_findings = sev_counts.get("MEDIUM", 0)
+    low_findings = sev_counts.get("LOW", 0)
+    open_findings = metrics["open_findings"]
 
     latest_scan = db.query(ScanRun).order_by(ScanRun.started_at.desc()).first()
     pending_remediations = (
@@ -71,18 +70,6 @@ def get_dashboard_summary(db: Session) -> DashboardSummaryResponse:
         .scalar()
         or 0
     )
-
-    # Calculate deterministic posture score from seeded resources & findings
-    if total_resources == 0:
-        security_score = 100.0
-    else:
-        penalty = (
-            critical_findings * 9.0
-            + high_findings * 4.5
-            + medium_findings * 2.0
-            + low_findings * 0.75
-        )
-        security_score = round(max(12.0, min(100.0, 100.0 - penalty)), 1)
 
     account = db.query(CloudAccount).first()
     connection_status = (
@@ -93,6 +80,7 @@ def get_dashboard_summary(db: Session) -> DashboardSummaryResponse:
         environment_mode=settings.ENVIRONMENT_MODE,
         cloud_connection_status=connection_status,
         is_simulated_data=True,
+        scoring_source=metrics["scoring_source"],
         total_resources=total_resources,
         secure_resources=secure_resources,
         misconfigured_resources=misconfigured_resources,
@@ -101,37 +89,36 @@ def get_dashboard_summary(db: Session) -> DashboardSummaryResponse:
         medium_findings=medium_findings,
         low_findings=low_findings,
         open_findings=open_findings,
-        security_score=security_score,
+        seeded_open_findings=metrics["seeded_open_findings"],
+        engine_open_findings=metrics["engine_open_findings"],
+        priority_distribution=metrics["priority_counts"],
+        security_score=metrics["security_score"],
         last_scan_at=latest_scan.completed_at or latest_scan.started_at if latest_scan else None,
         pending_remediations=pending_remediations,
     )
 
 
 def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
-    # 1. Active findings by severity (consistent with dashboard summary open_findings)
-    open_statuses = ("OPEN", "IN_PROGRESS")
-    raw_sev = dict(
-        db.query(SecurityFinding.severity, func.count(SecurityFinding.id))
-        .filter(SecurityFinding.status.in_(open_statuses))
-        .group_by(SecurityFinding.severity)
-        .all()
-    )
+    # 1. Active findings by severity from authoritative source (matches dashboard summary)
+    metrics = get_posture_metrics(db)
+    auth_source = metrics["scoring_source"]
+    raw_sev = metrics["severity_counts"]
     findings_by_severity = [
         SeverityCountPoint(severity=sev, count=raw_sev.get(sev, 0))
         for sev in ("CRITICAL", "HIGH", "MEDIUM", "LOW")
     ]
 
-    # 2. Risk Trend across historical seeded scan runs (oldest to newest)
+    # 2. Risk Trend across historical scan runs (oldest to newest) using unified scan risk index
     scans = db.query(ScanRun).order_by(ScanRun.started_at.asc()).all()
     risk_trend: list[RiskTrendPoint] = []
     for scan in scans:
-        weighted_risk = (
-            scan.critical_findings * 12
-            + scan.high_findings * 7
-            + scan.medium_findings * 4
-            + scan.low_findings * 1.5
+        normalized_risk = calculate_scan_risk_index(
+            total_resources=scan.total_resources,
+            critical=scan.critical_findings,
+            high=scan.high_findings,
+            medium=scan.medium_findings,
+            low=scan.low_findings,
         )
-        normalized_risk = round(min(100.0, weighted_risk), 1)
         risk_trend.append(
             RiskTrendPoint(
                 scan_name=scan.scan_name,
@@ -164,11 +151,19 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
         for rtype, counts in overview_map.items()
     ]
 
-    # 4. Recent Security Findings (top 6 most recent)
+    # 4. Top-priority Security Findings (authoritative source, ordered by priority & score)
     recent_finding_rows = (
         db.query(SecurityFinding)
         .options(joinedload(SecurityFinding.resource))
-        .order_by(SecurityFinding.detected_at.desc())
+        .filter(
+            SecurityFinding.source == auth_source,
+            SecurityFinding.status.in_(("OPEN", "IN_PROGRESS")),
+        )
+        .order_by(
+            SecurityFinding.priority_rank.asc(),
+            SecurityFinding.risk_score.desc(),
+            SecurityFinding.detected_at.desc(),
+        )
         .limit(6)
         .all()
     )
@@ -183,6 +178,8 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
             resource_type=f.resource.resource_type if f.resource else "UNKNOWN",
             category=f.category,
             severity=f.severity,
+            priority=f.priority,
+            priority_rank=f.priority_rank,
             risk_score=f.risk_score,
             status=f.status,
             detected_at=f.detected_at,
@@ -261,6 +258,8 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
 
     return DashboardAnalyticsResponse(
         is_simulated_data=True,
+        scoring_source=auth_source,
+        priority_distribution=metrics["priority_counts"],
         findings_by_severity=findings_by_severity,
         risk_trend=risk_trend,
         resource_security_overview=resource_security_overview,

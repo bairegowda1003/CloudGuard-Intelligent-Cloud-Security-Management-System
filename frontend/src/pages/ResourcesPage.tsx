@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Eye, Search, Server } from "lucide-react";
 import { ResourceDetailDialog } from "@/components/resources/ResourceDetailDialog";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Badge, PriorityBadge, ResourceRiskBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
@@ -207,6 +207,7 @@ export function ResourcesPage() {
                     <th className="pb-3 pr-4 font-semibold">Region</th>
                     <th className="pb-3 pr-4 font-semibold">Environment</th>
                     <th className="pb-3 pr-4 font-semibold">Security Status</th>
+                    <th className="pb-3 pr-4 font-semibold">Resource Risk (0–100)</th>
                     <th className="pb-3 pr-4 font-semibold">Last Assessed</th>
                     <th className="pb-3 text-right font-semibold">Actions</th>
                   </tr>
@@ -243,6 +244,14 @@ export function ResourcesPage() {
                             <span className="text-[11px] font-medium text-[var(--cg-text-muted)]">
                               ({res.open_findings_count})
                             </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3.5 pr-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <ResourceRiskBadge score={res.risk_score} grade={res.risk_grade} />
+                          {res.highest_priority && (
+                            <PriorityBadge priority={res.highest_priority} />
                           )}
                         </div>
                       </td>
@@ -285,6 +294,10 @@ export function ResourcesPage() {
         loading={detailLoading}
         open={detailOpen}
         onOpenChange={setDetailOpen}
+        onResourceUpdated={(updated) => {
+          setSelectedResource(updated);
+          void fetchResources();
+        }}
       />
     </div>
   );

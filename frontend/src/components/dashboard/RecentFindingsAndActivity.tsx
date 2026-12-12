@@ -1,6 +1,6 @@
 import { ArrowRight, History, PlusCircle, ShieldAlert, UserCog } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, PriorityBadge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -59,9 +59,10 @@ export function RecentFindingsAndActivity({
                 <tr className="border-b border-[var(--cg-border)] text-[11px] uppercase tracking-wider text-[var(--cg-text-muted)]">
                   <th className="pb-2.5 pr-3 font-semibold">Finding</th>
                   <th className="pb-2.5 pr-3 font-semibold">Resource</th>
+                  <th className="pb-2.5 pr-3 font-semibold">Priority</th>
                   <th className="pb-2.5 pr-3 font-semibold">Severity</th>
                   <th className="pb-2.5 pr-3 font-semibold">Status</th>
-                  <th className="pb-2.5 font-semibold text-right">Risk</th>
+                  <th className="pb-2.5 font-semibold text-right">Score (/10)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--cg-border)]">
@@ -100,6 +101,9 @@ export function RecentFindingsAndActivity({
                       <div className="text-[11px] text-[var(--cg-text-muted)]">
                         {RESOURCE_TYPE_LABELS[f.resource_type] ?? f.resource_type}
                       </div>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <PriorityBadge priority={f.priority} />
                     </td>
                     <td className="py-3 pr-3">
                       <SeverityBadge severity={f.severity} />

@@ -39,5 +39,6 @@ class AssessmentSummaryOut(BaseModel):
     engine_resolved_findings: int
     seeded_findings_total: int
     severity_distribution: dict[str, int]
+    priority_distribution: dict[str, int] = {"P1": 0, "P2": 0, "P3": 0, "P4": 0}
     engine_posture_score: float | None
     error_message: str | None = None

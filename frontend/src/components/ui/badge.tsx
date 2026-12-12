@@ -61,6 +61,45 @@ export function SeverityBadge({ severity }: { severity: string }) {
   return <Badge variant={variant}>{upper}</Badge>;
 }
 
+export function PriorityBadge({ priority }: { priority?: string | null }) {
+  const upper = (priority ?? "P3").toUpperCase();
+  const variant: BadgeVariant =
+    upper === "P1"
+      ? "critical"
+      : upper === "P2"
+        ? "high"
+        : upper === "P3"
+          ? "medium"
+          : "low";
+  return <Badge variant={variant}>{upper}</Badge>;
+}
+
+export function ResourceRiskBadge({
+  score,
+  grade,
+}: {
+  score?: number;
+  grade?: string;
+}) {
+  const safeScore = typeof score === "number" ? score : 0;
+  const g = (grade ?? (safeScore >= 75 ? "CRITICAL" : safeScore >= 45 ? "HIGH" : safeScore >= 20 ? "MEDIUM" : "LOW")).toUpperCase();
+  const variant: BadgeVariant =
+    g === "CRITICAL"
+      ? "critical"
+      : g === "HIGH"
+        ? "high"
+        : g === "MEDIUM"
+          ? "medium"
+          : safeScore === 0
+            ? "secure"
+            : "low";
+  return (
+    <Badge variant={variant} className="font-mono">
+      {safeScore.toFixed(1)} / 100 · {g}
+    </Badge>
+  );
+}
+
 export function StatusBadge({ status }: { status: string }) {
   const upper = status.toUpperCase();
   let variant: BadgeVariant = "muted";

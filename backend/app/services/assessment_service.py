@@ -17,6 +17,11 @@ from app.models import (
     SecurityFinding,
     User,
 )
+from app.services.risk_scoring_service import (
+    evaluate_finding_risk,
+    get_posture_metrics,
+    recalculate_all_resource_risk_scores,
+)
 
 
 def _next_assessment_scan_name(db: Session) -> str:
@@ -27,19 +32,6 @@ def _next_assessment_scan_name(db: Session) -> str:
         or 0
     )
     return f"CG-ASSESS-{existing_count + 1:03d}"
-
-
-def _calculate_engine_posture_score(
-    total_resources: int,
-    critical: int,
-    high: int,
-    medium: int,
-    low: int,
-) -> float:
-    if total_resources == 0:
-        return 100.0
-    penalty = critical * 9.0 + high * 4.5 + medium * 2.0 + low * 0.75
-    return round(max(12.0, min(100.0, 100.0 - penalty)), 1)
 
 
 def run_simulated_assessment(
@@ -176,13 +168,25 @@ def run_simulated_assessment(
             failed_pairs.add(key)
             sev_counts[result.severity] = sev_counts.get(result.severity, 0) + 1
 
+            risk_eval = evaluate_finding_risk(
+                base_score=result.risk_score,
+                severity=result.severity,
+                environment=res.environment,
+                raw_config=normalized_by_res_id[res.id].raw_config,
+                evidence=result.evidence,
+                rule_id=result.rule_id,
+            )
+
             existing = existing_engine_map.get(key)
             if existing:
                 existing.title = result.title
                 existing.description = result.description
                 existing.category = result.category
                 existing.severity = result.severity
-                existing.risk_score = result.risk_score
+                existing.risk_score = risk_eval.risk_score
+                existing.priority = risk_eval.priority
+                existing.priority_rank = risk_eval.priority_rank
+                existing.risk_factors_json = json.dumps(risk_eval.risk_factors)
                 existing.evidence_json = json.dumps(result.evidence)
                 existing.recommendation = result.recommendation
                 existing.last_detected_at = eval_time
@@ -212,7 +216,10 @@ def run_simulated_assessment(
                     description=result.description,
                     category=result.category,
                     severity=result.severity,
-                    risk_score=result.risk_score,
+                    risk_score=risk_eval.risk_score,
+                    priority=risk_eval.priority,
+                    priority_rank=risk_eval.priority_rank,
+                    risk_factors_json=json.dumps(risk_eval.risk_factors),
                     status="OPEN",
                     evidence_json=json.dumps(result.evidence),
                     recommendation=result.recommendation,
@@ -262,15 +269,12 @@ def run_simulated_assessment(
                 res.security_status = "SECURE"
             res.updated_at = eval_time
 
+        db.flush()
+        recalculate_all_resource_risk_scores(db, source="ENGINE")
+        posture_metrics = get_posture_metrics(db, source="ENGINE")
         completed_at = datetime.now(timezone.utc)
         total_detected = len(failed_results)
-        posture_score = _calculate_engine_posture_score(
-            len(resources),
-            sev_counts["CRITICAL"],
-            sev_counts["HIGH"],
-            sev_counts["MEDIUM"],
-            sev_counts["LOW"],
-        )
+        posture_score = posture_metrics["security_score"]
 
         scan_run.scan_status = "COMPLETED"
         scan_run.total_resources = len(resources)
@@ -289,6 +293,7 @@ def run_simulated_assessment(
             {
                 "environment_notice": "LOCAL_SIMULATION – NO LIVE CLOUD CONNECTION",
                 "posture_score": posture_score,
+                "priority_distribution": posture_metrics["priority_counts"],
                 "rules_registered": len(get_all_rules()),
                 "not_assessed_samples": not_assessed_details[:10],
             }
@@ -359,16 +364,9 @@ def get_assessment_summary(db: Session) -> dict[str, Any]:
         .first()
     )
 
-    engine_open_by_sev = dict(
-        db.query(SecurityFinding.severity, func.count(SecurityFinding.id))
-        .filter(
-            SecurityFinding.source == "ENGINE",
-            SecurityFinding.status.in_(("OPEN", "IN_PROGRESS")),
-        )
-        .group_by(SecurityFinding.severity)
-        .all()
-    )
-    engine_open_total = sum(engine_open_by_sev.values())
+    metrics = get_posture_metrics(db, source="ENGINE")
+    engine_sev = metrics["severity_counts"]
+    engine_open_total = metrics["open_findings"]
     engine_resolved_total = (
         db.query(func.count(SecurityFinding.id))
         .filter(
@@ -385,18 +383,7 @@ def get_assessment_summary(db: Session) -> dict[str, Any]:
         or 0
     )
 
-    total_resources = db.query(func.count(CloudResource.id)).scalar() or 0
-    engine_posture_score = (
-        _calculate_engine_posture_score(
-            latest_scan.total_resources or total_resources,
-            engine_open_by_sev.get("CRITICAL", 0),
-            engine_open_by_sev.get("HIGH", 0),
-            engine_open_by_sev.get("MEDIUM", 0),
-            engine_open_by_sev.get("LOW", 0),
-        )
-        if latest_scan
-        else None
-    )
+    engine_posture_score = metrics["security_score"] if latest_scan else None
 
     return {
         "has_assessment": latest_scan is not None,
@@ -420,12 +407,8 @@ def get_assessment_summary(db: Session) -> dict[str, Any]:
         "engine_open_findings": engine_open_total,
         "engine_resolved_findings": engine_resolved_total,
         "seeded_findings_total": seeded_total,
-        "severity_distribution": {
-            "CRITICAL": engine_open_by_sev.get("CRITICAL", 0),
-            "HIGH": engine_open_by_sev.get("HIGH", 0),
-            "MEDIUM": engine_open_by_sev.get("MEDIUM", 0),
-            "LOW": engine_open_by_sev.get("LOW", 0),
-        },
+        "severity_distribution": engine_sev,
+        "priority_distribution": metrics["priority_counts"],
         "engine_posture_score": engine_posture_score,
         "error_message": latest_scan.error_message if latest_scan else None,
     }
