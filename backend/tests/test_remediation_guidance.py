@@ -289,6 +289,141 @@ class RemediationGuidanceTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_resolved_and_accepted_risk_findings_block_proposals_and_preserve_evidence(self):
+        # 1. Run assessment -> detect STO-001 on vulnerable bucket-vuln (resources[0])
+        db = self.SessionLocal()
+        try:
+            b = db.query(CloudResource).filter(CloudResource.id == self.resources[0].id).first()
+            cfg = json.loads(b.configuration_json)
+            cfg["simulated"] = True
+            b.configuration_json = json.dumps(cfg)
+            db.commit()
+        finally:
+            db.close()
+
+        code, _, _ = _asgi_request(
+            "POST", "/api/scans/assessment", headers=self.auth_headers, json_body={}
+        )
+        self.assertEqual(code, 200)
+
+        # Locate STO-001 finding + capture original detection evidence
+        code, _, raw_sto = _asgi_request(
+            "GET", "/api/findings?source=ENGINE&rule_id=STO-001", headers=self.auth_headers
+        )
+        self.assertEqual(code, 200)
+        sto_finding = json.loads(raw_sto)["items"][0]
+        sto_id = sto_finding["id"]
+
+        code, _, det_before_raw = _asgi_request(
+            "GET", f"/api/findings/{sto_id}", headers=self.auth_headers
+        )
+        self.assertEqual(code, 200)
+        original_evidence = json.loads(det_before_raw)["evidence"]
+        self.assertFalse(original_evidence.get("public_access_blocked"))
+
+        # Create a pre-resolution PENDING proposal to test legacy REM-007 guard once resolved
+        code, _, pre_prop_raw = _asgi_request(
+            "POST",
+            "/api/remediations/propose",
+            headers=self.auth_headers,
+            json_body={"finding_id": sto_id},
+        )
+        self.assertEqual(code, 200)
+        pre_prop_id = json.loads(pre_prop_raw)["id"]
+
+        # 2. Harden S3 bucket -> re-assess so STO-001 becomes RESOLVED
+        code, _, _ = _asgi_request(
+            "POST",
+            f"/api/resources/{self.resources[0].id}/configuration",
+            headers=self.auth_headers,
+            json_body={
+                "configuration": {
+                    "simulated": True,
+                    "public_access_block": True,
+                    "acl": "private",
+                    "encryption": "AES256",
+                    "versioning": "Enabled",
+                    "server_access_logging": True,
+                }
+            },
+        )
+        self.assertEqual(code, 200)
+        code, _, _ = _asgi_request(
+            "POST", "/api/scans/assessment", headers=self.auth_headers, json_body={}
+        )
+        self.assertEqual(code, 200)
+
+        # Verify finding is RESOLVED, historical evidence unchanged, and guidance shows Already Compliant
+        code, _, det_after_raw = _asgi_request(
+            "GET", f"/api/findings/{sto_id}", headers=self.auth_headers
+        )
+        self.assertEqual(code, 200)
+        det_after = json.loads(det_after_raw)
+        self.assertEqual(det_after["status"], "RESOLVED")
+        self.assertEqual(det_after["evidence"], original_evidence)
+        self.assertTrue(det_after["guidance"]["is_already_compliant"])
+
+        # Snapshot counts before rejected proposal attempts
+        db = self.SessionLocal()
+        try:
+            rem_count_before = db.query(RemediationAction).count()
+            audit_count_before = db.query(AuditLog).count()
+        finally:
+            db.close()
+
+        # 3. Proposing on RESOLVED finding -> 409, no remediation row, no audit event
+        code, _, err_res_raw = _asgi_request(
+            "POST",
+            "/api/remediations/propose",
+            headers=self.auth_headers,
+            json_body={"finding_id": sto_id},
+        )
+        self.assertEqual(code, 409)
+        self.assertIn("RESOLVED", json.loads(err_res_raw)["detail"])
+
+        # Approving existing pre-resolution proposal linked to RESOLVED finding -> 409
+        code, _, _ = _asgi_request(
+            "POST",
+            f"/api/remediations/{pre_prop_id}/decision",
+            headers=self.auth_headers,
+            json_body={"decision": "APPROVED"},
+        )
+        self.assertEqual(code, 409)
+
+        # 4. ACCEPTED_RISK finding -> 409, no remediation row, no audit event
+        db = self.SessionLocal()
+        try:
+            other_open = (
+                db.query(SecurityFinding)
+                .filter(
+                    SecurityFinding.source == "ENGINE",
+                    SecurityFinding.status == "OPEN",
+                )
+                .first()
+            )
+            self.assertIsNotNone(other_open)
+            other_open.status = "ACCEPTED_RISK"
+            acc_id = other_open.id
+            db.commit()
+        finally:
+            db.close()
+
+        code, _, err_acc_raw = _asgi_request(
+            "POST",
+            "/api/remediations/propose",
+            headers=self.auth_headers,
+            json_body={"finding_id": acc_id},
+        )
+        self.assertEqual(code, 409)
+        self.assertIn("ACCEPTED RISK", json.loads(err_acc_raw)["detail"])
+
+        db = self.SessionLocal()
+        try:
+            self.assertEqual(db.query(RemediationAction).count(), rem_count_before)
+            self.assertEqual(db.query(AuditLog).count(), audit_count_before)
+        finally:
+            db.close()
+
 
 if __name__ == "__main__":
     unittest.main()
