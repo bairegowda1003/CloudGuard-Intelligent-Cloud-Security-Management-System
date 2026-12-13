@@ -345,6 +345,7 @@ export interface RemediationGuidance {
   priority: PriorityLevel;
   priority_label: string;
   risk_score: number;
+  is_already_compliant?: boolean;
   can_edit_simulated_config: boolean;
   config_edit_mode: "S3_EDITOR_SUPPORTED" | "GUIDANCE_ONLY" | string;
   simulation_notice: string;

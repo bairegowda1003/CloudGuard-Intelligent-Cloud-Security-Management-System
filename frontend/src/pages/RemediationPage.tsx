@@ -258,6 +258,9 @@ export function RemediationPage() {
             <div className="space-y-3">
               {filteredItems.map((item) => {
                 const remCode = `REM-${String(item.id).padStart(3, "0")}`;
+                const isResolvedFinding = item.finding_status === "RESOLVED";
+                const isClosedFinding =
+                  isResolvedFinding || item.finding_status === "ACCEPTED_RISK";
                 return (
                   <div
                     key={item.id}
@@ -293,7 +296,27 @@ export function RemediationPage() {
                           )}
                           <StatusBadge status={item.approval_status} />
                           <StatusBadge status={item.execution_status} />
+                          {item.finding_status && (
+                            <Badge
+                              variant={isClosedFinding ? "secure" : "muted"}
+                            >
+                              Finding: {item.finding_status.replace(/_/g, " ")}
+                            </Badge>
+                          )}
+                          {isResolvedFinding && (
+                            <Badge variant="warning">
+                              Finding Resolved – No Action Needed
+                            </Badge>
+                          )}
                         </div>
+
+                        {isClosedFinding && (
+                          <div className="rounded-lg border border-[var(--cg-success)]/35 bg-[var(--cg-success)]/10 px-2.5 py-1.5 text-[11px] text-[var(--cg-success)]">
+                            {isResolvedFinding
+                              ? "Linked finding is already RESOLVED in SQLite. Historical proposal record is preserved for audit traceability; approval and apply actions are disabled."
+                              : "Linked finding is marked ACCEPTED_RISK. Approval and apply actions are disabled."}
+                          </div>
+                        )}
 
                         <div className="text-sm font-semibold text-[var(--cg-text)]">
                           {item.proposed_action}
@@ -355,6 +378,12 @@ export function RemediationPage() {
                             <Button
                               size="sm"
                               variant="secondary"
+                              disabled={isClosedFinding}
+                              title={
+                                isClosedFinding
+                                  ? "Finding Resolved – No Action Needed"
+                                  : "Approve simulated remediation"
+                              }
                               onClick={() =>
                                 openConfirmModal({ type: "APPROVE", item })
                               }
@@ -366,6 +395,12 @@ export function RemediationPage() {
                             <Button
                               size="sm"
                               variant="destructive"
+                              disabled={isClosedFinding}
+                              title={
+                                isClosedFinding
+                                  ? "Finding Resolved – No Action Needed"
+                                  : "Reject simulated remediation"
+                              }
                               onClick={() =>
                                 openConfirmModal({ type: "REJECT", item })
                               }
@@ -380,6 +415,12 @@ export function RemediationPage() {
                           item.execution_status === "NOT_EXECUTED" && (
                             <Button
                               size="sm"
+                              disabled={isClosedFinding}
+                              title={
+                                isClosedFinding
+                                  ? "Finding Resolved – No Action Needed"
+                                  : "Apply simulated remediation in local SQLite"
+                              }
                               onClick={() =>
                                 openConfirmModal({ type: "APPLY_SIMULATION", item })
                               }
@@ -446,6 +487,17 @@ export function RemediationPage() {
                     </span>
                   )}
                   <StatusBadge status={inspectItem.approval_status} />
+                  {inspectItem.finding_status && (
+                    <Badge
+                      variant={
+                        inspectItem.finding_status === "RESOLVED"
+                          ? "secure"
+                          : "muted"
+                      }
+                    >
+                      Finding: {inspectItem.finding_status.replace(/_/g, " ")}
+                    </Badge>
+                  )}
                 </div>
                 <DialogTitle className="mt-1">
                   {inspectItem.proposed_action}
@@ -457,6 +509,17 @@ export function RemediationPage() {
                   ) · Finding: {inspectItem.finding_title}
                 </DialogDescription>
               </DialogHeader>
+
+              {inspectItem.finding_status === "RESOLVED" && (
+                <div className="flex items-start gap-2 rounded-lg border border-[var(--cg-success)]/40 bg-[var(--cg-success)]/10 p-3 text-xs font-medium text-[var(--cg-success)]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Finding Resolved – No Action Needed. This historical proposal is
+                    retained for audit visibility; approvals and simulated apply
+                    actions are disabled.
+                  </span>
+                </div>
+              )}
 
               {inspectItem.guidance ? (
                 <div className="space-y-3.5 text-xs">

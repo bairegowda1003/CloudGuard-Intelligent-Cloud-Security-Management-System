@@ -55,6 +55,9 @@ export function FindingDetailDialog({
   const hasPendingProposal = Boolean(
     finding?.remediation_actions.some((r) => r.approval_status === "PENDING")
   );
+  const isResolved = finding?.status === "RESOLVED";
+  const isAcceptedRisk = finding?.status === "ACCEPTED_RISK";
+  const isClosedFinding = isResolved || isAcceptedRisk;
 
   const handleProposeRemediation = async () => {
     if (!finding) return;
@@ -233,9 +236,14 @@ export function FindingDetailDialog({
                 </div>
 
                 <div>
-                  <h5 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                    Current vs Recommended Configuration
-                  </h5>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <h5 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                      Current vs Recommended Configuration
+                    </h5>
+                    {g.is_already_compliant && (
+                      <Badge variant="secure">Already Compliant</Badge>
+                    )}
+                  </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div className="rounded-lg border border-[var(--cg-critical)]/30 bg-[var(--cg-elevated)] p-3">
                       <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--cg-critical-text)]">
@@ -335,18 +343,33 @@ export function FindingDetailDialog({
                   </Link>
                   <Button
                     size="sm"
-                    disabled={proposing || hasPendingProposal}
+                    disabled={proposing || hasPendingProposal || isClosedFinding}
                     onClick={handleProposeRemediation}
                   >
                     <Wrench className="h-3.5 w-3.5" />
                     {proposing
                       ? "Proposing..."
-                      : hasPendingProposal
-                        ? "Pending Proposal Exists"
-                        : "Propose Remediation"}
+                      : isResolved
+                        ? "Already Resolved"
+                        : isAcceptedRisk
+                          ? "Accepted Risk"
+                          : hasPendingProposal
+                            ? "Pending Proposal Exists"
+                            : "Propose Remediation"}
                   </Button>
                 </div>
               </div>
+
+              {isClosedFinding && (
+                <div className="flex items-start gap-2 rounded-lg border border-[var(--cg-success)]/40 bg-[var(--cg-success)]/12 px-3 py-2 text-xs font-medium text-[var(--cg-success)]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    {isResolved
+                      ? "This finding is already resolved. No new remediation proposal is needed."
+                      : "This finding is marked as accepted risk. No new remediation proposal is needed."}
+                  </span>
+                </div>
+              )}
 
               {proposeSuccess && (
                 <div className="rounded-lg border border-[var(--cg-success)]/40 bg-[var(--cg-success)]/12 px-3 py-2 text-xs font-medium text-[var(--cg-success)]">
@@ -393,9 +416,11 @@ export function FindingDetailDialog({
 
             <div>
               <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                {finding.source === "ENGINE"
-                  ? "Rule Evaluation Evidence (LOCAL_SIMULATION)"
-                  : "Seeded Telemetry Evidence"}
+                {isResolved
+                  ? "Historical Detection Evidence (At Time of Detection)"
+                  : finding.source === "ENGINE"
+                    ? "Rule Evaluation Evidence (LOCAL_SIMULATION)"
+                    : "Seeded Telemetry Evidence"}
               </h4>
               <pre className="overflow-x-auto rounded-xl border border-[var(--cg-border)] bg-[#0B1220] p-3.5 font-mono text-[11px] text-[#E2E8F0]">
                 {JSON.stringify(finding.evidence, null, 2)}
