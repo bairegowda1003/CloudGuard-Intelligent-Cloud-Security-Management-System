@@ -9,6 +9,7 @@ from app.models import CloudResource, SecurityFinding
 from app.schemas.common import PaginatedResponse
 from app.schemas.finding import SecurityFindingDetailOut, SecurityFindingOut
 from app.services.dashboard_service import safe_json_loads
+from app.services.remediation_guidance_service import build_finding_guidance
 from app.services.risk_scoring_service import PRIORITY_LABELS
 
 router = APIRouter(
@@ -197,4 +198,5 @@ def get_finding_detail(finding_id: int, db: Session = Depends(get_db)) -> Securi
         evidence=safe_json_loads(finding.evidence_json),
         scan_name=finding.scan_run.scan_name if finding.scan_run else "Seeded Scan",
         remediation_actions=remediations_payload,
+        guidance=build_finding_guidance(finding),
     )

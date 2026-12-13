@@ -13,8 +13,13 @@ from app.schemas.remediation import (
     RemediationActionOut,
     RemediationApplySimulationRequest,
     RemediationDecisionRequest,
+    RemediationProposeRequest,
 )
 from app.services.dashboard_service import safe_json_loads
+from app.services.remediation_guidance_service import (
+    build_finding_guidance,
+    propose_remediation_for_finding,
+)
 
 router = APIRouter(
     prefix="/remediations",
@@ -24,17 +29,23 @@ router = APIRouter(
 
 
 def _serialize_remediation(r: RemediationAction) -> RemediationActionOut:
+    finding = r.finding
     return RemediationActionOut(
         id=r.id,
         finding_id=r.finding_id,
-        finding_code=r.finding.finding_code if r.finding else "N/A",
-        finding_title=r.finding.title if r.finding else "Unknown Finding",
-        finding_severity=r.finding.severity if r.finding else "MEDIUM",
-        resource_name=r.finding.resource.resource_name
-        if r.finding and r.finding.resource
+        finding_code=finding.finding_code if finding else "N/A",
+        finding_title=finding.title if finding else "Unknown Finding",
+        finding_severity=finding.severity if finding else "MEDIUM",
+        finding_source=finding.source if finding else "SEEDED",
+        rule_id=finding.rule_id if finding else None,
+        finding_priority=finding.priority if finding else "P3",
+        finding_risk_score=finding.risk_score if finding else 0.0,
+        finding_status=finding.status if finding else "OPEN",
+        resource_name=finding.resource.resource_name
+        if finding and finding.resource
         else "Unknown Resource",
-        resource_type=r.finding.resource.resource_type
-        if r.finding and r.finding.resource
+        resource_type=finding.resource.resource_type
+        if finding and finding.resource
         else "UNKNOWN",
         proposed_action=r.proposed_action,
         action_details=safe_json_loads(r.action_details_json),
@@ -46,6 +57,7 @@ def _serialize_remediation(r: RemediationAction) -> RemediationActionOut:
         execution_result=r.execution_result,
         created_at=r.created_at,
         is_preview_only=True,
+        guidance=build_finding_guidance(finding) if finding else None,
     )
 
 
@@ -116,6 +128,26 @@ def list_remediations(
         page_size=page_size,
         total_pages=total_pages,
     )
+
+
+@router.post("/propose", response_model=RemediationActionOut)
+def propose_remediation(
+    payload: RemediationProposeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RemediationActionOut:
+    """
+    Create a PENDING simulated remediation proposal for an existing security finding
+    using the central guidance service. Prevents duplicate pending proposals (409)
+    and never alters live or simulated resource configuration.
+    """
+    remediation = propose_remediation_for_finding(
+        db,
+        finding_id=payload.finding_id,
+        current_user=current_user,
+        note=payload.note,
+    )
+    return _serialize_remediation(remediation)
 
 
 @router.post("/{remediation_id}/decision", response_model=RemediationActionOut)
@@ -226,7 +258,8 @@ def apply_remediation_simulation(
     remediation.execution_status = "SUCCESS"
     remediation.executed_at = now
     base_result = (
-        "Simulated remediation applied in local SQLite database only — no live AWS, Azure, or GCP resources were modified."
+        "Simulated remediation applied in local SQLite database only — no live AWS, Azure, or GCP resources were modified. "
+        "Update supported simulated configuration and run a new security assessment to resolve the underlying finding."
     )
     remediation.execution_result = f"{base_result} Note: {note}" if note else base_result
 

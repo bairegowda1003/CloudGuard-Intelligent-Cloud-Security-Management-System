@@ -2,6 +2,8 @@ from datetime import datetime
 from typing import Any
 from pydantic import BaseModel
 
+from app.schemas.remediation import RemediationGuidanceOut
+
 
 class SecurityFindingOut(BaseModel):
     id: int
@@ -36,3 +38,4 @@ class SecurityFindingDetailOut(SecurityFindingOut):
     evidence: dict[str, Any]
     scan_name: str
     remediation_actions: list[dict[str, Any]]
+    guidance: RemediationGuidanceOut | None = None
