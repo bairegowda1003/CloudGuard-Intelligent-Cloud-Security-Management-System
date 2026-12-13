@@ -11,6 +11,7 @@ from app.database.session import get_db
 from app.engine.normalizer import normalize_resource_configuration
 from app.models import AuditLog, CloudResource, SecurityFinding, User
 from app.schemas.common import PaginatedResponse
+from app.schemas.monitoring import ResourceTimelineResponseOut
 from app.schemas.resource import (
     CloudResourceDetailOut,
     CloudResourceOut,
@@ -18,6 +19,7 @@ from app.schemas.resource import (
     SimulatedResourceConfigUpdateRequest,
 )
 from app.services.dashboard_service import safe_json_loads
+from app.services.observability_service import get_resource_timeline
 
 router = APIRouter(
     prefix="/resources",
@@ -224,6 +226,28 @@ def _load_resource_or_404(db: Session, resource_id: int) -> CloudResource:
 def get_resource_detail(resource_id: int, db: Session = Depends(get_db)) -> CloudResourceDetailOut:
     resource = _load_resource_or_404(db, resource_id)
     return _serialize_resource_detail(resource, db)
+
+
+@router.get("/{resource_id}/timeline", response_model=ResourceTimelineResponseOut)
+def read_resource_timeline(
+    resource_id: int,
+    include_redetected: bool = Query(default=False),
+    db: Session = Depends(get_db),
+) -> ResourceTimelineResponseOut:
+    """Return chronological observability events for a single simulated resource."""
+    try:
+        return ResourceTimelineResponseOut(
+            **get_resource_timeline(
+                db,
+                resource_id,
+                include_redetected=include_redetected,
+            )
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
 
 
 @router.post("/{resource_id}/configuration", response_model=CloudResourceDetailOut)
