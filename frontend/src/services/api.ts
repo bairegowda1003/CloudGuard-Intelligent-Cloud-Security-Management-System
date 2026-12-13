@@ -13,9 +13,13 @@ import type {
   DemoUser,
   HealthStatus,
   LogoutResponse,
+  MonitoringAlertsResponse,
+  MonitoringEventsResponse,
+  MonitoringOverview,
   PaginatedResponse,
   RemediationAction,
   ReportsOverview,
+  ResourceTimelineResponse,
   S3BucketEditableConfig,
   ScanFindingSummary,
   ScanRun,
@@ -112,7 +116,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
+function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const sp = new URLSearchParams();
   for (const [key, val] of Object.entries(params)) {
     if (val !== undefined && val !== "" && val !== "ALL") {
@@ -155,6 +159,14 @@ export const api = {
 
   getResourceDetail: (resourceId: number) =>
     requestJson<CloudResourceDetail>(`/resources/${resourceId}`),
+
+  getResourceTimeline: (
+    resourceId: number,
+    params: { include_redetected?: boolean } = {}
+  ) =>
+    requestJson<ResourceTimelineResponse>(
+      `/resources/${resourceId}/timeline${buildQuery(params)}`
+    ),
 
   updateResourceConfiguration: (
     resourceId: number,
@@ -249,6 +261,26 @@ export const api = {
     }),
 
   getReportsOverview: () => requestJson<ReportsOverview>("/reports/overview"),
+
+  getMonitoringOverview: () =>
+    requestJson<MonitoringOverview>("/monitoring/overview"),
+
+  getMonitoringEvents: (params: {
+    search?: string;
+    severity?: string;
+    category?: string;
+    source?: string;
+    include_redetected?: boolean;
+    page?: number;
+    page_size?: number;
+  } = {}) =>
+    requestJson<MonitoringEventsResponse>(`/monitoring/events${buildQuery(params)}`),
+
+  getMonitoringAlerts: (params: {
+    severity?: string;
+    category?: string;
+  } = {}) =>
+    requestJson<MonitoringAlertsResponse>(`/monitoring/alerts${buildQuery(params)}`),
 
   getComplianceOverview: (params: { scan_id?: number } = {}) =>
     requestJson<ComplianceOverview>(`/compliance/overview${buildQuery(params)}`),

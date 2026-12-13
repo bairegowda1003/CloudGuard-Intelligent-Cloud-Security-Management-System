@@ -647,3 +647,147 @@ export interface ComplianceFrameworkDetail {
   total_controls_matched: number;
   controls: ComplianceControl[];
 }
+
+export interface MonitoringScanSummary {
+  id: number;
+  scan_name: string;
+  scan_type: string;
+  scan_source: string;
+  scan_status: string;
+  started_at: string;
+  completed_at: string | null;
+  total_resources: number;
+  total_findings: number;
+}
+
+export interface MonitoringAlertSummary {
+  total: number;
+  critical: number;
+  high: number;
+  warning: number;
+  info: number;
+}
+
+export interface MonitoringTrendPoint {
+  scan_id: number;
+  scan_name: string;
+  scan_source: string;
+  scan_status: string;
+  timestamp: string;
+  date: string;
+  security_posture: number;
+  risk_index: number;
+  compliance_percentage: number | null;
+  total_resources: number;
+  total_findings: number;
+  critical_findings: number;
+}
+
+export interface MonitoringSystemTelemetry {
+  api_status: string;
+  database_connected: boolean;
+  database_engine: string;
+  alembic_revision: string;
+  rules_registered: number;
+  environment_mode: string;
+  cloud_connection_status: string;
+  table_counts: Record<string, number>;
+}
+
+export interface MonitoringOverview {
+  environment_notice: string;
+  environment_mode: string;
+  cloud_connection_status: string;
+  is_simulated: boolean;
+  scoring_source: string;
+  security_posture: number;
+  risk_index: number;
+  average_resource_risk: number;
+  open_findings_count: number;
+  open_critical_findings: number;
+  open_high_findings: number;
+  open_medium_findings: number;
+  open_low_findings: number;
+  priority_distribution: Record<string, number>;
+  pending_remediations_count: number;
+  compliance_percentage: number;
+  compliance_assessed_controls: number;
+  compliance_total_controls: number;
+  latest_scan: MonitoringScanSummary | null;
+  alert_summary: MonitoringAlertSummary;
+  historical_trends: MonitoringTrendPoint[];
+  system_telemetry: MonitoringSystemTelemetry;
+}
+
+export interface MonitoringEvent {
+  event_id: string;
+  event_source: string;
+  event_type: string;
+  severity: string;
+  category: string;
+  title: string;
+  description: string;
+  actor: string;
+  resource_id: number | null;
+  resource_name: string | null;
+  entity_type: string;
+  entity_id: string;
+  details: Record<string, unknown>;
+  timestamp: string;
+  is_simulated: boolean;
+}
+
+export interface MonitoringEventsResponse {
+  environment_notice: string;
+  include_redetected: boolean;
+  items: MonitoringEvent[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface MonitoringAlert {
+  alert_id: string;
+  severity: string;
+  category: string;
+  source: string;
+  title: string;
+  description: string;
+  resource_id: number | null;
+  resource_name: string | null;
+  entity_code: string;
+  route: string;
+  timestamp: string;
+  is_simulated: boolean;
+}
+
+export interface MonitoringAlertsResponse {
+  environment_notice: string;
+  summary: MonitoringAlertSummary;
+  total: number;
+  alerts: MonitoringAlert[];
+}
+
+export interface ResourceTimelineEvent {
+  event_id: string;
+  event_type: string;
+  category: string;
+  severity: string;
+  title: string;
+  description: string;
+  actor: string;
+  details: Record<string, unknown>;
+  timestamp: string;
+}
+
+export interface ResourceTimelineResponse {
+  environment_notice: string;
+  resource_id: number;
+  resource_name: string;
+  resource_type: string;
+  security_status: string;
+  risk_score: number;
+  total_events: number;
+  events: ResourceTimelineEvent[];
+}

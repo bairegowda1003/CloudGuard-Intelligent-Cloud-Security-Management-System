@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Info, Pencil, Save, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, CheckCircle2, History, Info, Pencil, Save, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,11 @@ import { Select } from "@/components/ui/input";
 import { SimulatedDataNotice } from "@/components/ui/states";
 import { formatDateTime, RESOURCE_TYPE_LABELS } from "@/lib/utils";
 import { api } from "@/services/api";
-import type { CloudResourceDetail, S3BucketEditableConfig } from "@/types/api";
+import type {
+  CloudResourceDetail,
+  ResourceTimelineResponse,
+  S3BucketEditableConfig,
+} from "@/types/api";
 
 interface ResourceDetailDialogProps {
   resource: CloudResourceDetail | null;
@@ -72,6 +76,33 @@ export function ResourceDetailDialog({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
 
+  const [timeline, setTimeline] = useState<ResourceTimelineResponse | null>(null);
+  const [timelineLoading, setTimelineLoading] = useState(false);
+  const [timelineError, setTimelineError] = useState<string | null>(null);
+  const [includeRedetected, setIncludeRedetected] = useState(false);
+
+  const fetchTimeline = useCallback(
+    async (resourceId: number, includeRepeat: boolean) => {
+      setTimelineLoading(true);
+      setTimelineError(null);
+      try {
+        const res = await api.getResourceTimeline(resourceId, {
+          include_redetected: includeRepeat,
+        });
+        setTimeline(res);
+      } catch (err) {
+        setTimelineError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load resource activity timeline."
+        );
+      } finally {
+        setTimelineLoading(false);
+      }
+    },
+    []
+  );
+
   const canEdit = Boolean(
     resource &&
       resource.resource_type === "S3_BUCKET" &&
@@ -86,7 +117,13 @@ export function ResourceDetailDialog({
     if (resource && resource.resource_type === "S3_BUCKET") {
       setFormState(deriveS3FormState(resource.configuration ?? {}));
     }
-  }, [resource?.id, open]);
+    if (open && resource?.id) {
+      void fetchTimeline(resource.id, includeRedetected);
+    } else if (!open) {
+      setTimeline(null);
+      setTimelineError(null);
+    }
+  }, [resource?.id, open, includeRedetected, fetchTimeline]);
 
   const handleOpenEdit = () => {
     if (!resource) return;
@@ -130,6 +167,7 @@ export function ResourceDetailDialog({
         "Simulated configuration saved and audited. Run a new security assessment in Scan History or Dashboard to re-evaluate findings."
       );
       onResourceUpdated?.(updated);
+      void fetchTimeline(resource.id, includeRedetected);
     } catch (err) {
       setSaveError(
         err instanceof Error
@@ -463,6 +501,73 @@ export function ResourceDetailDialog({
                         <PriorityBadge priority={f.priority} />
                         <SeverityBadge severity={f.severity} />
                         <StatusBadge status={f.status} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* P8.2: Resource-Level Activity Timeline */}
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                  <History className="h-3.5 w-3.5 text-[var(--cg-primary)]" />
+                  Resource Activity Timeline (
+                  {timeline ? timeline.total_events : "..."})
+                </h4>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--cg-text-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={includeRedetected}
+                    onChange={(e) => setIncludeRedetected(e.target.checked)}
+                    className="h-3 w-3 rounded border-[var(--cg-border)] accent-[var(--cg-primary)]"
+                  />
+                  Include RE_DETECTED
+                </label>
+              </div>
+
+              {timelineLoading ? (
+                <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-xs text-[var(--cg-text-muted)]">
+                  Loading resource activity timeline...
+                </div>
+              ) : timelineError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[var(--cg-critical)]/40 bg-[var(--cg-critical)]/10 p-3 text-xs text-[var(--cg-critical)]"
+                >
+                  {timelineError}
+                </div>
+              ) : !timeline || timeline.events.length === 0 ? (
+                <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-xs text-[var(--cg-text-muted)]">
+                  No activity events recorded for this simulated resource yet.
+                </div>
+              ) : (
+                <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                  {timeline.events.map((ev) => (
+                    <div
+                      key={ev.event_id}
+                      className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <SeverityBadge severity={ev.severity} />
+                          <Badge variant="muted">
+                            {ev.category.replace(/_/g, " ")}
+                          </Badge>
+                          <span className="font-semibold text-[var(--cg-text)]">
+                            {ev.title}
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-[var(--cg-text-muted)]">
+                          {formatDateTime(ev.timestamp)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[var(--cg-text-muted)]">
+                        {ev.description}
+                      </p>
+                      <div className="mt-1 text-[10px] text-[var(--cg-text-muted)]">
+                        Actor: {ev.actor} · Event: {ev.event_type}
                       </div>
                     </div>
                   ))}
