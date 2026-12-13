@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Check,
+  CheckCircle2,
+  ClipboardList,
   Eye,
   Info,
   Play,
   Search,
+  ShieldAlert,
   Wrench,
   X,
 } from "lucide-react";
-import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, PriorityBadge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -269,7 +272,25 @@ export function RemediationPage() {
                           <span className="font-mono text-xs font-bold text-[var(--cg-primary)]">
                             {item.finding_code}
                           </span>
+                          {item.rule_id && (
+                            <Badge variant="default" className="font-mono">
+                              {item.rule_id}
+                            </Badge>
+                          )}
+                          <Badge
+                            variant={
+                              item.finding_source === "ENGINE" ? "info" : "muted"
+                            }
+                          >
+                            {item.finding_source ?? "SEEDED"}
+                          </Badge>
+                          <PriorityBadge priority={item.finding_priority} />
                           <SeverityBadge severity={item.finding_severity} />
+                          {typeof item.finding_risk_score === "number" && (
+                            <span className="font-mono text-[11px] font-bold text-[var(--cg-text)]">
+                              {item.finding_risk_score.toFixed(1)}/10
+                            </span>
+                          )}
                           <StatusBadge status={item.approval_status} />
                           <StatusBadge status={item.execution_status} />
                         </div>
@@ -286,6 +307,22 @@ export function RemediationPage() {
                           ({RESOURCE_TYPE_LABELS[item.resource_type] ?? item.resource_type})
                           · Finding: {item.finding_title}
                         </div>
+
+                        {item.guidance?.why_it_matters && (
+                          <div className="text-[11px] leading-relaxed text-[var(--cg-text-muted)]">
+                            <span className="font-semibold text-[var(--cg-text)]">
+                              Why recommended:
+                            </span>{" "}
+                            {item.guidance.why_it_matters}
+                          </div>
+                        )}
+
+                        {item.guidance?.expected_outcome && (
+                          <div className="text-[11px] text-[var(--cg-success)]">
+                            <span className="font-semibold">Expected outcome:</span>{" "}
+                            {item.guidance.expected_outcome}
+                          </div>
+                        )}
 
                         {item.execution_result && (
                           <div className="text-[11px] font-medium text-[var(--cg-accent-text)]">
@@ -380,7 +417,7 @@ export function RemediationPage() {
           if (!open) setInspectItem(null);
         }}
       >
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto">
+        <DialogContent className="max-h-[88vh] max-w-3xl overflow-y-auto">
           {inspectItem && (
             <div className="space-y-4">
               <DialogHeader>
@@ -389,7 +426,25 @@ export function RemediationPage() {
                     REM-{String(inspectItem.id).padStart(3, "0")} ·{" "}
                     {inspectItem.finding_code}
                   </span>
+                  {inspectItem.rule_id && (
+                    <Badge variant="default" className="font-mono">
+                      {inspectItem.rule_id}
+                    </Badge>
+                  )}
+                  <Badge
+                    variant={
+                      inspectItem.finding_source === "ENGINE" ? "info" : "muted"
+                    }
+                  >
+                    {inspectItem.finding_source ?? "SEEDED"}
+                  </Badge>
+                  <PriorityBadge priority={inspectItem.finding_priority} />
                   <SeverityBadge severity={inspectItem.finding_severity} />
+                  {typeof inspectItem.finding_risk_score === "number" && (
+                    <span className="font-mono text-xs font-bold text-[var(--cg-text)]">
+                      Risk: {inspectItem.finding_risk_score.toFixed(1)}/10
+                    </span>
+                  )}
                   <StatusBadge status={inspectItem.approval_status} />
                 </div>
                 <DialogTitle className="mt-1">
@@ -399,22 +454,137 @@ export function RemediationPage() {
                   Target Simulated Resource: {inspectItem.resource_name} (
                   {RESOURCE_TYPE_LABELS[inspectItem.resource_type] ??
                     inspectItem.resource_type}
-                  )
+                  ) · Finding: {inspectItem.finding_title}
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-xs">
-                <div className="font-semibold text-[var(--cg-text)]">
-                  Linked Finding
+              {inspectItem.guidance ? (
+                <div className="space-y-3.5 text-xs">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3">
+                      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                        <ShieldAlert className="h-3.5 w-3.5 text-[var(--cg-warning)]" />
+                        Why Fix Is Recommended
+                      </div>
+                      <p className="leading-relaxed text-[var(--cg-text)]">
+                        {inspectItem.guidance.why_it_matters}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3">
+                      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                        Security Impact
+                      </div>
+                      <p className="leading-relaxed text-[var(--cg-text)]">
+                        {inspectItem.guidance.security_impact}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                      <ClipboardList className="h-3.5 w-3.5 text-[var(--cg-primary)]" />
+                      Step-by-Step Instructions
+                    </h4>
+                    <ol className="space-y-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-[var(--cg-text)]">
+                      {inspectItem.guidance.steps.map((step, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--cg-primary)]/15 font-mono text-[10px] font-bold text-[var(--cg-primary)]">
+                            {idx + 1}
+                          </span>
+                          <span className="pt-0.5 leading-relaxed">{step}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div>
+                    <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                      Before vs After Configuration
+                    </h4>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      <div className="rounded-lg border border-[var(--cg-critical)]/30 bg-[var(--cg-elevated)] p-3">
+                        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--cg-critical-text)]">
+                          Before (Current Configuration)
+                        </div>
+                        <pre className="overflow-x-auto font-mono text-[11px] text-[var(--cg-text)]">
+                          {JSON.stringify(
+                            inspectItem.guidance.current_configuration,
+                            null,
+                            2
+                          )}
+                        </pre>
+                      </div>
+                      <div className="rounded-lg border border-[var(--cg-success)]/35 bg-[var(--cg-elevated)] p-3">
+                        <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--cg-success)]">
+                          After (Recommended Configuration)
+                        </div>
+                        <pre className="overflow-x-auto font-mono text-[11px] text-[var(--cg-text)]">
+                          {JSON.stringify(
+                            inspectItem.guidance.recommended_configuration,
+                            null,
+                            2
+                          )}
+                        </pre>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-lg border border-[var(--cg-warning)]/35 bg-[var(--cg-warning)]/10 p-3">
+                      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-warning-text)]">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        Operational Warnings
+                      </div>
+                      <p className="leading-relaxed text-[var(--cg-text)]">
+                        {inspectItem.guidance.operational_impact}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-[var(--cg-success)]/35 bg-[var(--cg-success)]/10 p-3">
+                      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-success)]">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Expected Outcome
+                      </div>
+                      <p className="leading-relaxed text-[var(--cg-text)]">
+                        {inspectItem.guidance.expected_outcome}
+                      </p>
+                    </div>
+                  </div>
+
+                  {inspectItem.guidance.related_compliance_controls.length > 0 && (
+                    <div>
+                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                        Related Compliance Controls
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {inspectItem.guidance.related_compliance_controls.map(
+                          (ctrl) => (
+                            <Badge
+                              key={`${ctrl.framework_code}-${ctrl.control_id}`}
+                              variant="muted"
+                              title={ctrl.title}
+                            >
+                              {ctrl.framework_name}: {ctrl.control_id}
+                            </Badge>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <p className="mt-1 text-[var(--cg-text-muted)]">
-                  {inspectItem.finding_title}
-                </p>
-              </div>
+              ) : (
+                <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-xs">
+                  <div className="font-semibold text-[var(--cg-text)]">
+                    Linked Finding
+                  </div>
+                  <p className="mt-1 text-[var(--cg-text-muted)]">
+                    {inspectItem.finding_title}
+                  </p>
+                </div>
+              )}
 
               <div>
                 <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                  Remediation Preview Plan (JSON)
+                  Persisted Proposal Record Metadata
                 </h4>
                 <pre className="overflow-x-auto rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] p-3 font-mono text-[11px] text-[var(--cg-text)]">
                   {JSON.stringify(inspectItem.action_details, null, 2)}
@@ -423,9 +593,10 @@ export function RemediationPage() {
 
               <div className="rounded-lg border border-[var(--cg-warning)]/40 bg-[var(--cg-warning)]/10 p-3 text-[11px] text-[var(--cg-text-muted)]">
                 <strong className="text-[var(--cg-text)]">Simulation Notice:</strong>{" "}
-                Planned cloud API references shown above are for demonstration review
-                only. CloudGuard does not execute changes against live AWS, Azure, or
-                GCP accounts.
+                Approvals and simulated apply actions only record workflow state in
+                SQLite. They do not modify live AWS, Azure, or GCP infrastructure and
+                do not automatically mark a finding RESOLVED—use Cloud Resources Config
+                Editor (where supported) and run a fresh Assessment to resolve findings.
               </div>
 
               <div className="flex justify-end">
@@ -464,9 +635,34 @@ export function RemediationPage() {
               </DialogHeader>
 
               <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 text-xs">
-                <div className="font-semibold text-[var(--cg-text)]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <PriorityBadge priority={confirmAction.item.finding_priority} />
+                  {confirmAction.item.rule_id && (
+                    <Badge variant="default" className="font-mono">
+                      {confirmAction.item.rule_id}
+                    </Badge>
+                  )}
+                  <Badge
+                    variant={
+                      confirmAction.item.finding_source === "ENGINE"
+                        ? "info"
+                        : "muted"
+                    }
+                  >
+                    {confirmAction.item.finding_source ?? "SEEDED"}
+                  </Badge>
+                </div>
+                <div className="mt-2 font-semibold text-[var(--cg-text)]">
                   {confirmAction.item.proposed_action}
                 </div>
+                {confirmAction.item.guidance?.operational_impact && (
+                  <p className="mt-1.5 text-[11px] text-[var(--cg-text-muted)]">
+                    <strong className="text-[var(--cg-text)]">
+                      Operational warning:
+                    </strong>{" "}
+                    {confirmAction.item.guidance.operational_impact}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-start gap-2.5 rounded-lg border border-[var(--cg-warning)]/40 bg-[var(--cg-warning)]/12 p-3 text-[11px] text-[var(--cg-text)]">
@@ -474,7 +670,9 @@ export function RemediationPage() {
                 <div>
                   <strong>Local Simulation Only:</strong> Confirming this action
                   persists the status update in SQLite and records an event in Audit
-                  Logs. No live AWS, Azure, or GCP resources will be modified.
+                  Logs. No live AWS, Azure, or GCP resources will be modified, and
+                  findings stay OPEN until resource configuration is updated and
+                  re-assessed.
                 </div>
               </div>
 

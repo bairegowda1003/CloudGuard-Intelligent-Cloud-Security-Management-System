@@ -222,6 +222,7 @@ export interface SecurityFindingDetail extends SecurityFinding {
     execution_status: string;
     created_at: string;
   }>;
+  guidance?: RemediationGuidance | null;
 }
 
 export interface ScanRun {
@@ -323,12 +324,43 @@ export interface AssessmentSummary {
   error_message: string | null;
 }
 
+export interface RemediationComplianceRef {
+  framework_code: string;
+  framework_name: string;
+  control_id: string;
+  title: string;
+}
+
+export interface RemediationGuidance {
+  rule_id: string | null;
+  guidance_title: string;
+  why_it_matters: string;
+  security_impact: string;
+  steps: string[];
+  current_configuration: Record<string, unknown>;
+  recommended_configuration: Record<string, unknown>;
+  operational_impact: string;
+  expected_outcome: string;
+  related_compliance_controls: RemediationComplianceRef[];
+  priority: PriorityLevel;
+  priority_label: string;
+  risk_score: number;
+  can_edit_simulated_config: boolean;
+  config_edit_mode: "S3_EDITOR_SUPPORTED" | "GUIDANCE_ONLY" | string;
+  simulation_notice: string;
+}
+
 export interface RemediationAction {
   id: number;
   finding_id: number;
   finding_code: string;
   finding_title: string;
   finding_severity: Severity;
+  finding_source?: "SEEDED" | "ENGINE";
+  rule_id?: string | null;
+  finding_priority?: PriorityLevel;
+  finding_risk_score?: number;
+  finding_status?: FindingStatus;
   resource_name: string;
   resource_type: ResourceType;
   proposed_action: string;
@@ -341,6 +373,7 @@ export interface RemediationAction {
   execution_result: string | null;
   created_at: string;
   is_preview_only: boolean;
+  guidance?: RemediationGuidance | null;
 }
 
 export interface AuditLog {

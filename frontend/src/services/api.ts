@@ -217,6 +217,15 @@ export const api = {
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<RemediationAction>>(`/remediations${buildQuery(params)}`),
 
+  proposeRemediation: (findingId: number, note?: string) =>
+    requestJson<RemediationAction>("/remediations/propose", {
+      method: "POST",
+      body: JSON.stringify({
+        finding_id: findingId,
+        note: note || undefined,
+      }),
+    }),
+
   decideRemediation: (
     remediationId: number,
     decision: "APPROVED" | "REJECTED",
