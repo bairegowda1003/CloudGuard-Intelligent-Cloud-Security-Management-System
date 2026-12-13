@@ -24,6 +24,7 @@ class RemediationGuidanceOut(BaseModel):
     priority: str
     priority_label: str
     risk_score: float
+    is_already_compliant: bool = False
     can_edit_simulated_config: bool = False
     config_edit_mode: str = "GUIDANCE_ONLY"
     simulation_notice: str

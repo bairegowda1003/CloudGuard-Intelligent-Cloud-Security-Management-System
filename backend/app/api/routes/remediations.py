@@ -164,6 +164,18 @@ def decide_remediation(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Remediation REM-{remediation.id:03d} is already {remediation.approval_status}.",
         )
+    if (
+        payload.decision == "APPROVED"
+        and remediation.finding
+        and remediation.finding.status in ("RESOLVED", "ACCEPTED_RISK")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot approve REM-{remediation.id:03d}: linked finding "
+                f"{remediation.finding.finding_code} is already {remediation.finding.status.replace('_', ' ')}."
+            ),
+        )
 
     now = datetime.now(timezone.utc)
     note = (payload.comment or "").strip()
@@ -235,6 +247,14 @@ def apply_remediation_simulation(
         )
 
     remediation = _load_remediation_or_404(db, remediation_id)
+    if remediation.finding and remediation.finding.status in ("RESOLVED", "ACCEPTED_RISK"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot apply simulated remediation for REM-{remediation.id:03d}: linked finding "
+                f"{remediation.finding.finding_code} is already {remediation.finding.status.replace('_', ' ')}."
+            ),
+        )
     if remediation.approval_status != "APPROVED":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

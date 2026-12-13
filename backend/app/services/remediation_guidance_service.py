@@ -500,6 +500,29 @@ def _extract_current_configuration(
     return snapshot
 
 
+def _is_configuration_already_compliant(
+    current_cfg: dict[str, Any],
+    recommended_cfg: dict[str, Any],
+) -> bool:
+    comparable_items = [
+        (k, v) for k, v in recommended_cfg.items() if k != "note"
+    ]
+    if not comparable_items:
+        return False
+    for key, rec_val in comparable_items:
+        if key not in current_cfg:
+            return False
+        cur_val = current_cfg[key]
+        if isinstance(cur_val, str) and cur_val.startswith(("Not Available", "Not Assessed")):
+            return False
+        if key == "encryption":
+            if str(cur_val).upper() not in ("AES256", "AWS_KMS", "AES-256 (SSE-KMS)"):
+                return False
+        elif cur_val != rec_val:
+            return False
+    return True
+
+
 def build_finding_guidance(finding: SecurityFinding) -> dict[str, Any]:
     """
     Build structured, truthful remediation guidance for a finding using actual
@@ -519,6 +542,7 @@ def build_finding_guidance(finding: SecurityFinding) -> dict[str, Any]:
     if playbook:
         current_cfg = _extract_current_configuration(raw_config, playbook)
         related_controls = get_related_compliance_controls(playbook.rule_id)
+        recommended_cfg = dict(playbook.recommended_config)
         return {
             "rule_id": playbook.rule_id,
             "guidance_title": playbook.guidance_title,
@@ -526,13 +550,16 @@ def build_finding_guidance(finding: SecurityFinding) -> dict[str, Any]:
             "security_impact": playbook.security_impact,
             "steps": list(playbook.steps),
             "current_configuration": current_cfg,
-            "recommended_configuration": dict(playbook.recommended_config),
+            "recommended_configuration": recommended_cfg,
             "operational_impact": playbook.operational_impact,
             "expected_outcome": playbook.expected_outcome,
             "related_compliance_controls": related_controls,
             "priority": priority,
             "priority_label": priority_label,
             "risk_score": round(float(finding.risk_score), 1),
+            "is_already_compliant": _is_configuration_already_compliant(
+                current_cfg, recommended_cfg
+            ),
             "can_edit_simulated_config": can_edit_s3,
             "config_edit_mode": "S3_EDITOR_SUPPORTED" if can_edit_s3 else "GUIDANCE_ONLY",
             "simulation_notice": SIMULATION_GUIDANCE_NOTICE,
@@ -601,6 +628,15 @@ def propose_remediation_for_finding(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Security finding {finding_id} not found.",
+        )
+
+    if finding.status in ("RESOLVED", "ACCEPTED_RISK"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot propose remediation for finding {finding.finding_code} because "
+                f"its status is {finding.status.replace('_', ' ')}. No new remediation proposal is needed."
+            ),
         )
 
     existing_pending = (
