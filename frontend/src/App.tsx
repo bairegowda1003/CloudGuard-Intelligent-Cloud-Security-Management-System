@@ -13,6 +13,7 @@ import { CompliancePage } from "@/pages/CompliancePage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { FindingsPage } from "@/pages/FindingsPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { MonitoringPage } from "@/pages/MonitoringPage";
 import { RemediationPage } from "@/pages/RemediationPage";
 import { ReportsPage } from "@/pages/ReportsPage";
 import { ResourcesPage } from "@/pages/ResourcesPage";
@@ -127,6 +128,7 @@ export function App() {
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="findings" element={<FindingsPage />} />
             <Route path="scans" element={<ScanHistoryPage />} />
+            <Route path="monitoring" element={<MonitoringPage />} />
             <Route path="compliance" element={<CompliancePage />} />
             <Route path="remediation" element={<RemediationPage />} />
             <Route path="reports" element={<ReportsPage />} />

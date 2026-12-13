@@ -17,6 +17,7 @@ const PAGE_META: Record<string, { title: string; breadcrumb: string }> = {
   "/resources": { title: "Cloud Resources", breadcrumb: "Cloud Management / Resources" },
   "/findings": { title: "Security Findings", breadcrumb: "Cloud Management / Findings" },
   "/scans": { title: "Scan History", breadcrumb: "Cloud Management / Scan History" },
+  "/monitoring": { title: "Security Monitoring", breadcrumb: "Security Operations / Monitoring" },
   "/compliance": { title: "Compliance Assessment", breadcrumb: "Security Operations / Compliance" },
   "/remediation": { title: "Remediation Centre", breadcrumb: "Security Operations / Remediation" },
   "/reports": { title: "Security Reports", breadcrumb: "Security Operations / Reports" },

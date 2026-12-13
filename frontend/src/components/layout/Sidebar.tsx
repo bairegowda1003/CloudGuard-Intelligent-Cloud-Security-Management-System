@@ -47,6 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "SECURITY OPERATIONS",
     items: [
+      { label: "Security Monitoring", to: "/monitoring", icon: Activity },
       { label: "Compliance", to: "/compliance", icon: ClipboardCheck },
       { label: "Remediation Centre", to: "/remediation", icon: Wrench },
       { label: "Reports", to: "/reports", icon: FileBarChart2 },
