@@ -263,6 +263,7 @@ export function DashboardPage() {
         loading={detailLoading}
         open={detailOpen}
         onOpenChange={setDetailOpen}
+        onFindingUpdated={(updated) => setSelectedFinding(updated)}
       />
     </div>
   );

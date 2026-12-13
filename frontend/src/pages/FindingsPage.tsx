@@ -408,6 +408,7 @@ export function FindingsPage() {
         loading={detailLoading}
         open={detailOpen}
         onOpenChange={setDetailOpen}
+        onFindingUpdated={(updated) => setSelectedFinding(updated)}
       />
     </div>
   );
