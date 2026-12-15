@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import math
 from typing import Any
@@ -297,12 +297,60 @@ def list_active_alerts(
                 "category": "CONFIG_CHANGE",
                 "source": "SIMULATION_EDITOR",
                 "title": f"Simulated Config Changed: {res_name}",
-                "description": log.description,
+                "description": redact_sensitive_text(log.description),
                 "resource_id": res_id,
                 "resource_name": res_name,
                 "entity_code": log.entity_id,
                 "route": "/resources",
                 "timestamp": _as_utc(log.created_at),
+                "is_simulated": True,
+            }
+        )
+
+    # 5. Recent authentication & unauthorized access failures (grouped by action to avoid alert floods)
+    auth_cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    recent_auth_failures = (
+        db.query(AuditLog)
+        .filter(
+            AuditLog.action.in_(
+                ("AUTH_LOGIN_FAILED", "AUTH_TOKEN_INVALID", "AUTH_UNAUTHORIZED_ACCESS")
+            ),
+            AuditLog.created_at >= auth_cutoff,
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .all()
+    )
+    grouped_auth: dict[str, list[AuditLog]] = {}
+    for auth_log in recent_auth_failures:
+        grouped_auth.setdefault(auth_log.action, []).append(auth_log)
+
+    auth_titles = {
+        "AUTH_LOGIN_FAILED": "Failed Login Attempts",
+        "AUTH_TOKEN_INVALID": "Invalid JWT Token Rejections",
+        "AUTH_UNAUTHORIZED_ACCESS": "Unauthorized API Access Attempts",
+    }
+    for action_name, rows in grouped_auth.items():
+        latest = rows[0]
+        latest_meta = _sanitize_metadata(_safe_json_dict(latest.metadata_json))
+        client_ip = str(latest_meta.get("client_ip", "local"))
+        req_path = str(latest_meta.get("request_path", "/api"))
+        count = len(rows)
+        sev = "CRITICAL" if action_name == "AUTH_LOGIN_FAILED" and count >= 5 else "HIGH"
+        alerts.append(
+            {
+                "alert_id": f"auth-{action_name.lower()}",
+                "severity": sev,
+                "category": "AUTH",
+                "source": "AUTH_AUDITOR",
+                "title": f"{auth_titles.get(action_name, action_name)} ({count})",
+                "description": redact_sensitive_text(
+                    f"Detected {count} event(s) in the last 24h from {client_ip} targeting {req_path}."
+                ),
+                "resource_id": None,
+                "resource_name": None,
+                "entity_code": action_name,
+                "route": "/audit-logs",
+                "timestamp": _as_utc(latest.created_at),
                 "is_simulated": True,
             }
         )

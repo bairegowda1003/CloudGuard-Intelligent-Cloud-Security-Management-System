@@ -424,6 +424,18 @@ class AuthAuditSecurityTests(unittest.TestCase):
         self.assertEqual(ev_by_type["AUTH_UNAUTHORIZED_ACCESS"]["actor"], "Unauthenticated Client")
         self.assertTrue(all(it["category"] == "AUTH" for it in ev_items))
 
+        # Check GET /api/monitoring/alerts?category=AUTH surfaces grouped auth alerts
+        c_alerts, _, raw_alerts = _asgi_request(
+            "GET", "/api/monitoring/alerts?category=AUTH", headers=self.auth_headers
+        )
+        self.assertEqual(c_alerts, 200)
+        auth_alerts = json.loads(raw_alerts)["alerts"]
+        alert_codes = {a["entity_code"] for a in auth_alerts}
+        self.assertIn("AUTH_LOGIN_FAILED", alert_codes)
+        self.assertIn("AUTH_TOKEN_INVALID", alert_codes)
+        self.assertIn("AUTH_UNAUTHORIZED_ACCESS", alert_codes)
+        self.assertTrue(all(a["category"] == "AUTH" for a in auth_alerts))
+
         # Check Dashboard recent activity also avoids labeling anonymous auth as System
         c_dash, _, raw_dash = _asgi_request(
             "GET", "/api/dashboard/analytics", headers=self.auth_headers
