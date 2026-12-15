@@ -12,9 +12,10 @@ from app.core.config import settings
 class TokenAuthenticationError(Exception):
     """Raised when a bearer token is invalid or expired."""
 
-    def __init__(self, detail: str) -> None:
+    def __init__(self, detail: str, code: str = "TOKEN_INVALID") -> None:
         super().__init__(detail)
         self.detail = detail
+        self.code = code
 
 
 def hash_password(password: str) -> str:
@@ -78,9 +79,15 @@ def decode_access_token(token: str) -> dict[str, Any]:
             options={"require": ["exp", "sub", "iat", "type"]},
         )
     except jwt.ExpiredSignatureError as exc:
-        raise TokenAuthenticationError("Authentication token has expired.") from exc
+        raise TokenAuthenticationError(
+            "Authentication token has expired.",
+            code="TOKEN_EXPIRED",
+        ) from exc
     except jwt.InvalidTokenError as exc:
-        raise TokenAuthenticationError("Invalid authentication token.") from exc
+        raise TokenAuthenticationError(
+            "Invalid authentication token.",
+            code="TOKEN_INVALID",
+        ) from exc
 
     if payload.get("type") != "access":
         raise TokenAuthenticationError("Invalid token type.")
