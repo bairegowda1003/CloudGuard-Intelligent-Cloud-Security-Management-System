@@ -47,7 +47,7 @@ def demo_login(
             entity_type="AUTH_SESSION",
             entity_id=(normalized_email[:80] if normalized_email else "unknown"),
             description="Rejected local demonstration authentication attempt.",
-            user_id=user.id if user is not None else None,
+            user_id=None,
             status="FAILED",
             metadata={
                 "failure_reason": "INVALID_CREDENTIALS",
@@ -55,7 +55,7 @@ def demo_login(
                 "auth_method": "LOCAL_JWT",
             },
             request=request,
-            actor_label=(user.full_name if user is not None else "Unauthenticated Client"),
+            actor_label="Unauthenticated Client",
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

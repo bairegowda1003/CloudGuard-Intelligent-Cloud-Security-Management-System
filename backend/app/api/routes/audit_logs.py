@@ -32,6 +32,7 @@ def _serialize_audit_log(log: AuditLog) -> AuditLogOut:
     user_name, user_email = resolve_audit_actor(
         log.user,
         meta,
+        action=log.action,
         default_system="Unauthenticated Client" if is_auth else "System",
     )
     return AuditLogOut(

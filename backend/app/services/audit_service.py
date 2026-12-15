@@ -163,16 +163,29 @@ def extract_safe_request_context(request: Request | None) -> dict[str, Any]:
     }
 
 
+UNAUTHENTICATED_AUTH_ACTIONS = frozenset(
+    {
+        "AUTH_LOGIN_FAILED",
+        "AUTH_TOKEN_INVALID",
+        "AUTH_TOKEN_EXPIRED",
+        "AUTH_UNAUTHORIZED_ACCESS",
+    }
+)
+
+
 def resolve_audit_actor(
     user: User | None,
     metadata: dict[str, Any] | None = None,
     *,
+    action: str | None = None,
     default_system: str = "System",
 ) -> tuple[str, str | None]:
     """
     Resolve display actor name & optional email without falsely attributing
-    unauthenticated or anonymous audit events to 'System'.
+    unauthenticated, rejected, or anonymous audit events to an authenticated user or 'System'.
     """
+    if action and action.strip().upper() in UNAUTHENTICATED_AUTH_ACTIONS:
+        return "Unauthenticated Client", None
     if user is not None:
         return user.full_name, user.email
     if isinstance(metadata, dict):
