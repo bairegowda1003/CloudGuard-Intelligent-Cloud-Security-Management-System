@@ -213,6 +213,7 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
         actor_name, _ = resolve_audit_actor(
             log.user,
             meta,
+            action=log.action,
             default_system="Unauthenticated Client" if is_auth else "System",
         )
         activities.append(

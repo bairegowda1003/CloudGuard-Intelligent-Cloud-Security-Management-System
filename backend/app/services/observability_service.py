@@ -415,6 +415,7 @@ def list_security_events(
         actor_name, _ = resolve_audit_actor(
             log.user,
             meta,
+            action=log.action,
             default_system="Unauthenticated Client" if ev_cat == "AUTH" else "System",
         )
         res_name = meta.get("resource_name")
