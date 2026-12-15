@@ -8,7 +8,12 @@ from app.database.session import get_db
 from app.models import AuditLog
 from app.schemas.audit_log import AuditLogOut
 from app.schemas.common import PaginatedResponse
-from app.services.dashboard_service import safe_json_loads
+from app.services.audit_service import (
+    as_utc_datetime,
+    redact_sensitive_text,
+    resolve_audit_actor,
+    safe_parse_and_sanitize_metadata,
+)
 
 router = APIRouter(
     prefix="/audit-logs",
@@ -17,11 +22,39 @@ router = APIRouter(
 )
 
 
+def _serialize_audit_log(log: AuditLog) -> AuditLogOut:
+    meta = safe_parse_and_sanitize_metadata(log.metadata_json)
+    is_auth = (
+        log.entity_type == "AUTH_SESSION"
+        or log.action.upper().startswith("AUTH_")
+        or "UNAUTHORIZED" in log.action.upper()
+    )
+    user_name, user_email = resolve_audit_actor(
+        log.user,
+        meta,
+        default_system="Unauthenticated Client" if is_auth else "System",
+    )
+    return AuditLogOut(
+        id=log.id,
+        user_id=log.user_id,
+        user_name=user_name,
+        user_email=user_email,
+        action=log.action,
+        entity_type=log.entity_type,
+        entity_id=log.entity_id,
+        description=redact_sensitive_text(log.description),
+        metadata=meta,
+        status=str(meta.get("status", "SUCCESS")).upper(),
+        created_at=as_utc_datetime(log.created_at),
+    )
+
+
 @router.get("", response_model=PaginatedResponse[AuditLogOut])
 def list_audit_logs(
     search: str | None = Query(default=None),
     action: str | None = Query(default=None),
     entity_type: str | None = Query(default=None),
+    status: str | None = Query(default=None, description="Optional status filter: SUCCESS, FAILED, DENIED"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -43,32 +76,19 @@ def list_audit_logs(
     if entity_type and entity_type != "ALL":
         query = query.filter(AuditLog.entity_type == entity_type)
 
-    total = query.count()
-    items_raw = (
-        query.order_by(AuditLog.created_at.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
-    )
+    ordered = query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
 
-    items = []
-    for log in items_raw:
-        meta = safe_json_loads(log.metadata_json)
-        items.append(
-            AuditLogOut(
-                id=log.id,
-                user_id=log.user_id,
-                user_name=log.user.full_name if log.user else "System",
-                user_email=log.user.email if log.user else None,
-                action=log.action,
-                entity_type=log.entity_type,
-                entity_id=log.entity_id,
-                description=log.description,
-                metadata=meta,
-                status=str(meta.get("status", "SUCCESS")),
-                created_at=log.created_at,
-            )
-        )
+    normalized_status = status.strip().upper() if status and status != "ALL" else None
+    if normalized_status:
+        serialized_all = [_serialize_audit_log(log) for log in ordered.all()]
+        filtered = [item for item in serialized_all if item.status == normalized_status]
+        total = len(filtered)
+        start = (page - 1) * page_size
+        items = filtered[start : start + page_size]
+    else:
+        total = query.count()
+        items_raw = ordered.offset((page - 1) * page_size).limit(page_size).all()
+        items = [_serialize_audit_log(log) for log in items_raw]
 
     total_pages = max(1, math.ceil(total / page_size))
     return PaginatedResponse(
