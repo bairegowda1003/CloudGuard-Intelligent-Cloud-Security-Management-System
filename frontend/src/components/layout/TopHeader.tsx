@@ -1,16 +1,26 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
+  ArrowRight,
   Bell,
   ChevronRight,
   LogOut,
   Menu,
+  RefreshCw,
   Search,
   ShieldCheck,
   UserCircle2,
 } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import type { DemoUser } from "@/types/api";
+import { formatDateTime } from "@/lib/utils";
+import { api } from "@/services/api";
+import type {
+  DemoUser,
+  MonitoringAlert,
+  MonitoringAlertSummary,
+} from "@/types/api";
 
 const PAGE_META: Record<string, { title: string; breadcrumb: string }> = {
   "/dashboard": { title: "Security Overview", breadcrumb: "Overview / Dashboard" },
@@ -25,6 +35,16 @@ const PAGE_META: Record<string, { title: string; breadcrumb: string }> = {
   "/settings": { title: "System Settings", breadcrumb: "System / Settings" },
 };
 
+function alertSeverityBadgeVariant(
+  severity: string
+): "critical" | "high" | "warning" | "info" {
+  const upper = severity.toUpperCase();
+  if (upper === "CRITICAL") return "critical";
+  if (upper === "HIGH") return "high";
+  if (upper === "WARNING" || upper === "MEDIUM") return "warning";
+  return "info";
+}
+
 interface TopHeaderProps {
   user: DemoUser;
   onOpenMobileMenu: () => void;
@@ -38,10 +58,74 @@ export function TopHeader({ user, onOpenMobileMenu, onLogout }: TopHeaderProps) 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
+  const [alerts, setAlerts] = useState<MonitoringAlert[]>([]);
+  const [alertSummary, setAlertSummary] = useState<MonitoringAlertSummary>({
+    total: 0,
+    critical: 0,
+    high: 0,
+    warning: 0,
+    info: 0,
+  });
+  const [alertsLoading, setAlertsLoading] = useState(true);
+  const [alertsError, setAlertsError] = useState<string | null>(null);
+
+  const bellContainerRef = useRef<HTMLDivElement | null>(null);
+  const profileContainerRef = useRef<HTMLDivElement | null>(null);
+
   const meta = PAGE_META[location.pathname] ?? {
     title: "Security Overview",
     breadcrumb: "CloudGuard",
   };
+
+  const fetchAlerts = useCallback(async () => {
+    setAlertsLoading(true);
+    setAlertsError(null);
+    try {
+      const res = await api.getMonitoringAlerts();
+      setAlerts(res.alerts);
+      setAlertSummary(res.summary);
+    } catch (err) {
+      setAlertsError(
+        err instanceof Error ? err.message : "Failed to load live security alerts."
+      );
+    } finally {
+      setAlertsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAlerts();
+  }, [fetchAlerts, location.pathname]);
+
+  useEffect(() => {
+    const handleOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        bellContainerRef.current &&
+        !bellContainerRef.current.contains(target)
+      ) {
+        setShowNotifications(false);
+      }
+      if (
+        profileContainerRef.current &&
+        !profileContainerRef.current.contains(target)
+      ) {
+        setShowProfileMenu(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowNotifications(false);
+        setShowProfileMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, []);
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +134,9 @@ export function TopHeader({ user, onOpenMobileMenu, onLogout }: TopHeaderProps) 
     navigate(`/findings?search=${encodeURIComponent(trimmed)}`);
     setSearchTerm("");
   };
+
+  const hasSevereAlerts = alertSummary.critical > 0 || alertSummary.high > 0;
+  const visibleAlerts = alerts.slice(0, 6);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[var(--cg-border)] bg-[var(--cg-surface)]/95 px-4 backdrop-blur-sm transition-colors sm:px-6">
@@ -104,66 +191,171 @@ export function TopHeader({ user, onOpenMobileMenu, onLogout }: TopHeaderProps) 
         {/* Light / Dark Theme Toggle */}
         <ThemeToggle />
 
-        {/* Notifications */}
-        <div className="relative">
+        {/* Dynamic Security Notifications */}
+        <div ref={bellContainerRef} className="relative">
           <button
             type="button"
             onClick={() => {
-              setShowNotifications((prev) => !prev);
+              const nextOpen = !showNotifications;
+              setShowNotifications(nextOpen);
               setShowProfileMenu(false);
+              if (nextOpen) {
+                void fetchAlerts();
+              }
             }}
             className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-[var(--cg-text-muted)] hover:border-[var(--cg-primary)]/50 hover:text-[var(--cg-text)] transition-colors"
-            aria-label="Notifications"
+            aria-label={`Security notifications (${alertSummary.total} active)`}
+            aria-expanded={showNotifications}
           >
             <Bell className="h-4 w-4" />
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--cg-critical)] ring-2 ring-[var(--cg-surface)]" />
+            {alertSummary.total > 0 && (
+              <span
+                className={`absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[9px] font-bold text-[#FFFFFF] ring-2 ring-[var(--cg-surface)] ${
+                  hasSevereAlerts
+                    ? "bg-[var(--cg-critical)]"
+                    : "bg-[var(--cg-warning)]"
+                }`}
+              >
+                {alertSummary.total > 99 ? "99+" : alertSummary.total}
+              </span>
+            )}
           </button>
 
           {showNotifications && (
             <div
-              className="absolute right-0 mt-2 w-80 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3"
+              role="region"
+              aria-label="Live security notifications"
+              className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 sm:w-96"
               style={{ boxShadow: "var(--cg-shadow-lg)" }}
             >
-              <div className="flex items-center justify-between border-b border-[var(--cg-border)] pb-2">
-                <span className="font-display text-xs font-bold text-[var(--cg-text)]">
-                  Simulation Notifications
-                </span>
-                <span className="rounded bg-[var(--cg-primary)]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--cg-primary)]">
-                  3 Sample Alerts
-                </span>
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--cg-border)] pb-2.5">
+                <div>
+                  <div className="font-display text-xs font-bold text-[var(--cg-text)]">
+                    Security Alerts (LOCAL_SIMULATION)
+                  </div>
+                  <div className="text-[10px] text-[var(--cg-text-muted)]">
+                    {alertSummary.critical} Critical · {alertSummary.high} High ·{" "}
+                    {alertSummary.warning} Warning · {alertSummary.info} Info
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={hasSevereAlerts ? "critical" : "info"}>
+                    {alertSummary.total} Active
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => void fetchAlerts()}
+                    disabled={alertsLoading}
+                    aria-label="Refresh notifications"
+                    className="rounded-md border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-1 text-[var(--cg-text-muted)] hover:text-[var(--cg-text)] disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${alertsLoading ? "animate-spin" : ""}`}
+                    />
+                  </button>
+                </div>
               </div>
-              <div className="mt-2 space-y-2 text-xs">
-                <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-2.5">
-                  <div className="font-semibold text-[var(--cg-critical)]">
-                    Critical Finding (Seeded): CG-SIM-001
+
+              <div className="mt-2.5 max-h-80 space-y-2 overflow-y-auto pr-0.5 text-xs">
+                {alertsLoading && alerts.length === 0 ? (
+                  <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-4 text-center text-[11px] text-[var(--cg-text-muted)]">
+                    Loading live security alerts...
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[var(--cg-text-muted)]">
-                    Simulated S3 bucket cg-sim-customer-exports-s3 marked public-read.
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-2.5">
-                  <div className="font-semibold text-[var(--cg-warning-text)]">
-                    Pending Approval Preview
+                ) : alertsError ? (
+                  <div
+                    role="alert"
+                    className="space-y-2 rounded-lg border border-[var(--cg-critical)]/40 bg-[var(--cg-critical)]/10 p-3 text-[11px] text-[var(--cg-critical-text)]"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--cg-critical)]" />
+                      <span>{alertsError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void fetchAlerts()}
+                      className="rounded-md border border-[var(--cg-border)] bg-[var(--cg-surface)] px-2.5 py-1 text-[10px] font-semibold text-[var(--cg-text)] hover:border-[var(--cg-primary)]/40"
+                    >
+                      Retry
+                    </button>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[var(--cg-text-muted)]">
-                    2 remediation preview actions awaiting review in Remediation Centre.
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-2.5">
-                  <div className="font-semibold text-[var(--cg-primary)]">
-                    Phase 1 Local Mode Active
+                ) : visibleAlerts.length === 0 ? (
+                  <div className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-4 text-center text-[11px] text-[var(--cg-text-muted)]">
+                    No active security alerts detected in local simulation.
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[var(--cg-text-muted)]">
-                    AWS connector is disabled until Phase 2 authorization.
-                  </p>
-                </div>
+                ) : (
+                  visibleAlerts.map((alert) => (
+                    <div
+                      key={alert.alert_id}
+                      className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-2.5 transition-colors hover:border-[var(--cg-primary)]/40"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge
+                            variant={alertSeverityBadgeVariant(alert.severity)}
+                            className="px-1.5 py-0 text-[9px]"
+                          >
+                            {alert.severity}
+                          </Badge>
+                          <Badge
+                            variant="muted"
+                            className="px-1.5 py-0 text-[9px]"
+                          >
+                            {alert.category.replace(/_/g, " ")}
+                          </Badge>
+                        </div>
+                        <span className="text-[10px] text-[var(--cg-text-muted)]">
+                          {formatDateTime(alert.timestamp)}
+                        </span>
+                      </div>
+
+                      <div className="mt-1 font-semibold text-[var(--cg-text)]">
+                        {alert.title}
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--cg-text-muted)]">
+                        {alert.description}
+                      </p>
+
+                      <div className="mt-1.5 flex items-center justify-between text-[10px]">
+                        <span className="font-mono text-[var(--cg-text-muted)]">
+                          {alert.entity_code}
+                        </span>
+                        <Link
+                          to={alert.route}
+                          onClick={() => setShowNotifications(false)}
+                          className="inline-flex items-center gap-1 font-semibold text-[var(--cg-primary)] hover:underline"
+                        >
+                          Investigate
+                          <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between border-t border-[var(--cg-border)] pt-2 text-[11px]">
+                <Link
+                  to="/audit-logs"
+                  onClick={() => setShowNotifications(false)}
+                  className="font-medium text-[var(--cg-text-muted)] hover:text-[var(--cg-text)] hover:underline"
+                >
+                  Audit Logs
+                </Link>
+                <Link
+                  to="/monitoring"
+                  onClick={() => setShowNotifications(false)}
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--cg-primary)] hover:underline"
+                >
+                  Open Security Monitoring
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
               </div>
             </div>
           )}
         </div>
 
         {/* User Profile Menu (Consistent full display name) */}
-        <div className="relative">
+        <div ref={profileContainerRef} className="relative">
           <button
             type="button"
             onClick={() => {

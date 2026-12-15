@@ -116,6 +116,7 @@ export function StatusBadge({ status }: { status: string }) {
   } else if (
     upper === "MISCONFIGURED" ||
     upper === "FAILED" ||
+    upper === "DENIED" ||
     upper === "REJECTED" ||
     upper === "NON_COMPLIANT" ||
     upper === "FAIL"
