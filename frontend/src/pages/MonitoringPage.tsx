@@ -518,6 +518,7 @@ export function MonitoringPage() {
               >
                 <option value="ALL">All Categories</option>
                 <option value="CRITICAL_FINDING">Critical Findings</option>
+                <option value="AUTH">Authentication &amp; Access</option>
                 <option value="ASSESSMENT_FAILURE">Assessment Failures</option>
                 <option value="REMEDIATION_PENDING">Pending Remediations</option>
                 <option value="CONFIG_CHANGE">Config Changes</option>

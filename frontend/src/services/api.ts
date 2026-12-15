@@ -302,6 +302,7 @@ export const api = {
     search?: string;
     action?: string;
     entity_type?: string;
+    status?: string;
     page?: number;
     page_size?: number;
   } = {}) => requestJson<PaginatedResponse<AuditLog>>(`/audit-logs${buildQuery(params)}`),
