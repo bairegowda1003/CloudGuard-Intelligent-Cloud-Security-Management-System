@@ -21,6 +21,12 @@ from app.schemas.dashboard import (
     RiskTrendPoint,
     SeverityCountPoint,
 )
+from app.services.audit_service import (
+    as_utc_datetime,
+    redact_sensitive_text,
+    resolve_audit_actor,
+    safe_parse_and_sanitize_metadata,
+)
 from app.services.risk_scoring_service import (
     calculate_scan_risk_index,
     get_posture_metrics,
@@ -198,16 +204,26 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
         .all()
     )
     for log in latest_audit:
-        meta = safe_json_loads(log.metadata_json)
+        meta = safe_parse_and_sanitize_metadata(log.metadata_json)
+        is_auth = (
+            log.entity_type == "AUTH_SESSION"
+            or log.action.upper().startswith("AUTH_")
+            or "UNAUTHORIZED" in log.action.upper()
+        )
+        actor_name, _ = resolve_audit_actor(
+            log.user,
+            meta,
+            default_system="Unauthenticated Client" if is_auth else "System",
+        )
         activities.append(
             RecentActivityItem(
                 id=f"audit-{log.id}",
                 activity_type="ADMIN_ACTION",
                 title=log.action.replace("_", " ").title(),
-                description=log.description,
-                actor=log.user.full_name if log.user else "System",
-                status=str(meta.get("status", "SUCCESS")),
-                timestamp=log.created_at,
+                description=redact_sensitive_text(log.description),
+                actor=actor_name,
+                status=str(meta.get("status", "SUCCESS")).upper(),
+                timestamp=as_utc_datetime(log.created_at),
             )
         )
 
@@ -221,7 +237,7 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
                 description=f"{scan.scan_type} across {scan.total_resources} simulated resources ({scan.total_findings} findings)",
                 actor="Simulation Seed",
                 status=scan.scan_status,
-                timestamp=scan.completed_at or scan.started_at,
+                timestamp=as_utc_datetime(scan.completed_at or scan.started_at),
             )
         )
 
@@ -237,7 +253,7 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
                 description=f"{RESOURCE_TYPE_LABELS.get(res.resource_type, res.resource_type)} in {res.region} ({res.environment})",
                 actor="Simulation Inventory",
                 status=res.security_status,
-                timestamp=res.created_at,
+                timestamp=as_utc_datetime(res.created_at),
             )
         )
 
@@ -250,7 +266,7 @@ def get_dashboard_analytics(db: Session) -> DashboardAnalyticsResponse:
                 description=f"Severity {f.severity} on {f.resource.resource_name if f.resource else 'resource'}",
                 actor="Seeded Assessment",
                 status=f.status,
-                timestamp=f.detected_at,
+                timestamp=as_utc_datetime(f.detected_at),
             )
         )
 

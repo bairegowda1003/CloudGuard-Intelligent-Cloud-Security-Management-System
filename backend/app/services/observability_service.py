@@ -18,6 +18,13 @@ from app.models import (
     ScanRun,
     SecurityFinding,
 )
+from app.services.audit_service import (
+    as_utc_datetime,
+    redact_sensitive_text,
+    resolve_audit_actor,
+    safe_parse_and_sanitize_metadata,
+    sanitize_audit_metadata,
+)
 from app.services.compliance_service import get_compliance_overview
 from app.services.risk_scoring_service import (
     calculate_scan_risk_index,
@@ -25,17 +32,6 @@ from app.services.risk_scoring_service import (
 )
 
 MONITORING_NOTICE = "LOCAL_SIMULATION – SIMULATED TELEMETRY ONLY (NO LIVE CLOUD STREAMING)"
-
-_SENSITIVE_KEY_PARTS = (
-    "password",
-    "secret",
-    "token",
-    "hash",
-    "authorization",
-    "cookie",
-    "api_key",
-    "private_key",
-)
 
 _ALERT_SEVERITY_RANK = {
     "CRITICAL": 1,
@@ -48,41 +44,39 @@ _ALERT_SEVERITY_RANK = {
 
 
 def _as_utc(dt: datetime | None) -> datetime:
-    if dt is None:
-        return datetime.fromtimestamp(0, tz=timezone.utc)
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+    return as_utc_datetime(dt)
 
 
 def _safe_json_dict(raw: str | None) -> dict[str, Any]:
-    if not raw:
-        return {}
-    try:
-        parsed = json.loads(raw)
-        return parsed if isinstance(parsed, dict) else {"value": parsed}
-    except json.JSONDecodeError:
-        return {}
+    return safe_parse_and_sanitize_metadata(raw)
 
 
 def _sanitize_metadata(data: Any) -> Any:
     """Recursively remove/redact sensitive keys before exposing event metadata."""
-    if isinstance(data, dict):
-        cleaned: dict[str, Any] = {}
-        for k, v in data.items():
-            key_lower = str(k).lower()
-            if any(tok in key_lower for tok in _SENSITIVE_KEY_PARTS):
-                continue
-            cleaned[str(k)] = _sanitize_metadata(v)
-        return cleaned
-    if isinstance(data, list):
-        return [_sanitize_metadata(item) for item in data]
-    return data
+    return sanitize_audit_metadata(data)
 
 
 def _classify_audit_event(action: str, entity_type: str, meta: dict[str, Any]) -> tuple[str, str]:
     upper = (action or "").upper()
     status_val = str(meta.get("status", "")).upper()
+
+    if (
+        upper.startswith("AUTH_")
+        or entity_type == "AUTH_SESSION"
+        or "LOGIN" in upper
+        or "LOGOUT" in upper
+        or "UNAUTHORIZED" in upper
+    ):
+        if upper == "AUTH_TOKEN_EXPIRED":
+            return "WARNING", "AUTH"
+        if (
+            "FAIL" in upper
+            or "INVALID" in upper
+            or "UNAUTHORIZED" in upper
+            or status_val in ("FAILED", "DENIED")
+        ):
+            return "HIGH", "AUTH"
+        return "INFO", "AUTH"
 
     if "FAILED" in upper or status_val == "FAILED":
         return "HIGH", "ASSESSMENT" if "SCAN" in upper else "SYSTEM"
@@ -96,7 +90,7 @@ def _classify_audit_event(action: str, entity_type: str, meta: dict[str, Any]) -
         return "INFO", "ASSESSMENT"
     if "FINDING" in upper or entity_type == "SECURITY_FINDING":
         return "WARNING", "FINDING_LIFECYCLE"
-    if "AUTH" in upper or "LOGIN" in upper or "LOGOUT" in upper:
+    if "AUTH" in upper:
         return "HIGH" if "FAIL" in upper else "INFO", "AUTH"
     return "INFO", "SYSTEM"
 
@@ -370,6 +364,11 @@ def list_security_events(
     for log in audit_rows:
         meta = _sanitize_metadata(_safe_json_dict(log.metadata_json))
         ev_sev, ev_cat = _classify_audit_event(log.action, log.entity_type, meta)
+        actor_name, _ = resolve_audit_actor(
+            log.user,
+            meta,
+            default_system="Unauthenticated Client" if ev_cat == "AUTH" else "System",
+        )
         res_name = meta.get("resource_name")
         res_id = meta.get("resource_id") if isinstance(meta.get("resource_id"), int) else None
         events.append(
@@ -380,8 +379,8 @@ def list_security_events(
                 "severity": ev_sev,
                 "category": ev_cat,
                 "title": log.action.replace("_", " ").title(),
-                "description": log.description,
-                "actor": log.user.full_name if log.user else "System",
+                "description": redact_sensitive_text(log.description),
+                "actor": actor_name,
                 "resource_id": res_id,
                 "resource_name": str(res_name) if res_name else None,
                 "entity_type": log.entity_type,
@@ -673,6 +672,7 @@ def get_resource_timeline(
             or resource.resource_name in log.entity_id
             or resource.resource_name in log.description
         ):
+            actor_name, _ = resolve_audit_actor(log.user, meta, default_system="System")
             timeline.append(
                 {
                     "event_id": f"audit-{log.id}",
@@ -680,8 +680,8 @@ def get_resource_timeline(
                     "category": "CONFIG_CHANGE",
                     "severity": "WARNING",
                     "title": "Simulated Configuration Updated",
-                    "description": log.description,
-                    "actor": log.user.full_name if log.user else "System",
+                    "description": redact_sensitive_text(log.description),
+                    "actor": actor_name,
                     "details": meta,
                     "timestamp": _as_utc(log.created_at),
                 }
