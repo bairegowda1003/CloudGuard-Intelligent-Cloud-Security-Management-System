@@ -131,16 +131,21 @@ class AuthAuditSecurityTests(unittest.TestCase):
             )
             self.assertEqual(len(failed_logs), 3)
 
-            # Wrong password attributes known targeted user_id but hides password
-            self.assertEqual(failed_logs[0].user_id, self.user.id)
-            self.assertNotIn("WrongPassword!999", failed_logs[0].metadata_json)
-
-            # Unknown email keeps user_id=None and non-System actor_label
-            self.assertIsNone(failed_logs[1].user_id)
-            meta_unknown = json.loads(failed_logs[1].metadata_json)
-            self.assertEqual(meta_unknown["status"], "FAILED")
-            self.assertEqual(meta_unknown["actor_label"], "Unauthenticated Client")
-            self.assertNotIn("SomePassword!123", failed_logs[1].metadata_json)
+            # Wrong password, unknown email, and inactive account all keep user_id=None and actor_label="Unauthenticated Client"
+            expected_principals = [
+                self.user.email,
+                "nonexistent@cloudguard.local",
+                self.inactive_user.email,
+            ]
+            for row, expected_principal in zip(failed_logs, expected_principals):
+                self.assertIsNone(row.user_id)
+                meta = json.loads(row.metadata_json)
+                self.assertEqual(meta["status"], "FAILED")
+                self.assertEqual(meta["actor_label"], "Unauthenticated Client")
+                self.assertEqual(meta["attempted_principal"], expected_principal)
+                self.assertNotIn("WrongPassword!999", row.metadata_json)
+                self.assertNotIn("SomePassword!123", row.metadata_json)
+                self.assertNotIn("InactivePass!123", row.metadata_json)
         finally:
             db.close()
 
@@ -462,6 +467,101 @@ class AuthAuditSecurityTests(unittest.TestCase):
         self.assertGreater(len(items), 0)
         self.assertEqual(items[0]["action"], "ASSESSMENT_SCAN_COMPLETED")
         self.assertEqual(items[0]["user_name"], self.user.full_name)
+
+    def test_15_historical_failed_login_normalizes_actor_across_endpoints_without_db_edit(self):
+        # Insert a legacy/historical AUTH_LOGIN_FAILED row with non-null user_id & user actor_label
+        now = datetime.now(timezone.utc)
+        db = self.SessionLocal()
+        try:
+            legacy_fail = AuditLog(
+                user_id=self.user.id,
+                action="AUTH_LOGIN_FAILED",
+                entity_type="AUTH_SESSION",
+                entity_id=self.user.email,
+                description="Rejected local demonstration authentication attempt.",
+                metadata_json=json.dumps(
+                    {
+                        "failure_reason": "INVALID_CREDENTIALS",
+                        "attempted_principal": self.user.email,
+                        "auth_method": "LOCAL_JWT",
+                        "status": "FAILED",
+                        "simulated": True,
+                        "actor_label": self.user.full_name,
+                    }
+                ),
+                created_at=now + timedelta(seconds=5),
+            )
+            db.add(legacy_fail)
+            db.commit()
+            legacy_id = legacy_fail.id
+        finally:
+            db.close()
+
+        # Also record valid authenticated login & logout to confirm those still display authenticated user
+        self.assertEqual(
+            _asgi_request(
+                "POST",
+                "/api/auth/demo-login",
+                json_body={"email": self.user.email, "password": "TestPass123!"},
+            )[0],
+            200,
+        )
+        self.assertEqual(
+            _asgi_request("POST", "/api/auth/logout", headers=self.auth_headers)[0],
+            200,
+        )
+
+        # 1. Verify /api/audit-logs
+        c_logs, _, raw_logs = _asgi_request(
+            "GET", "/api/audit-logs?entity_type=AUTH_SESSION&page_size=25", headers=self.auth_headers
+        )
+        self.assertEqual(c_logs, 200)
+        logs_items = json.loads(raw_logs)["items"]
+        legacy_api = next(it for it in logs_items if it["id"] == legacy_id)
+        self.assertEqual(legacy_api["user_name"], "Unauthenticated Client")
+        self.assertIsNone(legacy_api["user_email"])
+        self.assertEqual(legacy_api["metadata"]["attempted_principal"], self.user.email)
+
+        login_ok = next(it for it in logs_items if it["action"] == "AUTH_LOGIN_SUCCESS")
+        logout_ok = next(it for it in logs_items if it["action"] == "AUTH_LOGOUT")
+        self.assertEqual(login_ok["user_name"], self.user.full_name)
+        self.assertEqual(login_ok["user_email"], self.user.email)
+        self.assertEqual(logout_ok["user_name"], self.user.full_name)
+        self.assertEqual(logout_ok["user_email"], self.user.email)
+
+        # 2. Verify /api/monitoring/events
+        c_ev, _, raw_ev = _asgi_request(
+            "GET", "/api/monitoring/events?category=AUTH&page_size=25", headers=self.auth_headers
+        )
+        self.assertEqual(c_ev, 200)
+        ev_items = json.loads(raw_ev)["items"]
+        legacy_ev = next(it for it in ev_items if it["event_id"] == f"audit-{legacy_id}")
+        self.assertEqual(legacy_ev["actor"], "Unauthenticated Client")
+        self.assertEqual(legacy_ev["details"]["attempted_principal"], self.user.email)
+
+        login_ev = next(it for it in ev_items if it["event_type"] == "AUTH_LOGIN_SUCCESS")
+        logout_ev = next(it for it in ev_items if it["event_type"] == "AUTH_LOGOUT")
+        self.assertEqual(login_ev["actor"], self.user.full_name)
+        self.assertEqual(logout_ev["actor"], self.user.full_name)
+
+        # 3. Verify /api/dashboard/analytics
+        c_dash, _, raw_dash = _asgi_request(
+            "GET", "/api/dashboard/analytics", headers=self.auth_headers
+        )
+        self.assertEqual(c_dash, 200)
+        recent = json.loads(raw_dash)["recent_activity"]
+        legacy_dash = next(it for it in recent if it["id"] == f"audit-{legacy_id}")
+        self.assertEqual(legacy_dash["actor"], "Unauthenticated Client")
+
+        # 4. Confirm the historical SQLite row was preserved untouched (not rewritten or deleted)
+        db = self.SessionLocal()
+        try:
+            persisted = db.query(AuditLog).filter(AuditLog.id == legacy_id).first()
+            self.assertIsNotNone(persisted)
+            assert persisted is not None
+            self.assertEqual(persisted.user_id, self.user.id)
+        finally:
+            db.close()
 
 
 if __name__ == "__main__":
