@@ -166,8 +166,10 @@ def extract_safe_request_context(request: Request | None) -> dict[str, Any]:
 UNAUTHENTICATED_AUTH_ACTIONS = frozenset(
     {
         "AUTH_LOGIN_FAILED",
+        "AUTH_LOGIN_RATE_LIMITED",
         "AUTH_TOKEN_INVALID",
         "AUTH_TOKEN_EXPIRED",
+        "AUTH_TOKEN_REVOKED",
         "AUTH_UNAUTHORIZED_ACCESS",
     }
 )

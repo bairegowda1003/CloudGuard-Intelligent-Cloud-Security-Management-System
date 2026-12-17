@@ -72,6 +72,8 @@ def _classify_audit_event(action: str, entity_type: str, meta: dict[str, Any]) -
         if (
             "FAIL" in upper
             or "INVALID" in upper
+            or "REVOKED" in upper
+            or "RATE_LIMITED" in upper
             or "UNAUTHORIZED" in upper
             or status_val in ("FAILED", "DENIED")
         ):
@@ -313,7 +315,13 @@ def list_active_alerts(
         db.query(AuditLog)
         .filter(
             AuditLog.action.in_(
-                ("AUTH_LOGIN_FAILED", "AUTH_TOKEN_INVALID", "AUTH_UNAUTHORIZED_ACCESS")
+                (
+                    "AUTH_LOGIN_FAILED",
+                    "AUTH_LOGIN_RATE_LIMITED",
+                    "AUTH_TOKEN_INVALID",
+                    "AUTH_TOKEN_REVOKED",
+                    "AUTH_UNAUTHORIZED_ACCESS",
+                )
             ),
             AuditLog.created_at >= auth_cutoff,
         )
@@ -326,7 +334,9 @@ def list_active_alerts(
 
     auth_titles = {
         "AUTH_LOGIN_FAILED": "Failed Login Attempts",
+        "AUTH_LOGIN_RATE_LIMITED": "Login Rate Limit Triggered",
         "AUTH_TOKEN_INVALID": "Invalid JWT Token Rejections",
+        "AUTH_TOKEN_REVOKED": "Revoked JWT Reuse Attempts",
         "AUTH_UNAUTHORIZED_ACCESS": "Unauthorized API Access Attempts",
     }
     for action_name, rows in grouped_auth.items():

@@ -1,5 +1,5 @@
 from typing import Generic, TypeVar
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 T = TypeVar("T")
 
@@ -23,8 +23,23 @@ class HealthResponse(BaseModel):
 
 
 class DemoLoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_format(cls, value: str) -> str:
+        trimmed = value.strip()
+        if len(trimmed) < 3 or "@" not in trimmed:
+            raise ValueError("A valid demonstration email address is required.")
+        return trimmed
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_not_blank(cls, value: str) -> str:
+        if not value or not value.strip():
+            raise ValueError("Password must not be empty.")
+        return value
 
 
 class DemoUserOut(BaseModel):
