@@ -359,12 +359,14 @@ class AuthAuditSecurityTests(unittest.TestCase):
             headers={"Authorization": f"Bearer {expired_jwt}"},
         )
         _asgi_request("GET", "/api/scans")
-        _asgi_request(
+        login_c, _, login_raw = _asgi_request(
             "POST",
             "/api/auth/demo-login",
             json_body={"email": self.user.email, "password": "TestPass123!"},
         )
-        _asgi_request("POST", "/api/auth/logout", headers=self.auth_headers)
+        self.assertEqual(login_c, 200)
+        session_token = json.loads(login_raw)["access_token"]
+        _asgi_request("POST", "/api/auth/logout", headers={"Authorization": f"Bearer {session_token}"})
 
         # Genuine system log (user_id=None, entity_type=SYSTEM) should still show "System"
         db = self.SessionLocal()
@@ -497,17 +499,16 @@ class AuthAuditSecurityTests(unittest.TestCase):
         finally:
             db.close()
 
-        # Also record valid authenticated login & logout to confirm those still display authenticated user
-        self.assertEqual(
-            _asgi_request(
-                "POST",
-                "/api/auth/demo-login",
-                json_body={"email": self.user.email, "password": "TestPass123!"},
-            )[0],
-            200,
+        # Also record valid authenticated login & logout (using its own session token)
+        login_c, _, login_raw = _asgi_request(
+            "POST",
+            "/api/auth/demo-login",
+            json_body={"email": self.user.email, "password": "TestPass123!"},
         )
+        self.assertEqual(login_c, 200)
+        session_token = json.loads(login_raw)["access_token"]
         self.assertEqual(
-            _asgi_request("POST", "/api/auth/logout", headers=self.auth_headers)[0],
+            _asgi_request("POST", "/api/auth/logout", headers={"Authorization": f"Bearer {session_token}"})[0],
             200,
         )
 
