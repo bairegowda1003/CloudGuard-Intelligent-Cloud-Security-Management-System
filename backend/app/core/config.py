@@ -6,6 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DATABASE_PATH = BASE_DIR / "cloudguard.db"
 
+SUPPORTED_JWT_ALGORITHMS = frozenset({"HS256", "HS384", "HS512"})
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -26,6 +28,11 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
+    # P8.3.3 local authentication hardening settings (single-process simulation defaults).
+    AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 5
+    AUTH_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    AUTH_MAX_REQUEST_BODY_BYTES: int = 16384
+
     CORS_ORIGINS: list[str] = [
         "http://127.0.0.1:5180",
         "http://localhost:5180",
@@ -42,6 +49,46 @@ class Settings(BaseSettings):
                 "JWT_SECRET_KEY must be at least 32 characters and not a placeholder value."
             )
         return stripped
+
+    @field_validator("JWT_ALGORITHM")
+    @classmethod
+    def validate_jwt_algorithm(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if normalized not in SUPPORTED_JWT_ALGORITHMS:
+            raise ValueError(
+                f"Unsupported JWT_ALGORITHM '{value}'. Allowed algorithms: {', '.join(sorted(SUPPORTED_JWT_ALGORITHMS))}."
+            )
+        return normalized
+
+    @field_validator("ACCESS_TOKEN_EXPIRE_MINUTES")
+    @classmethod
+    def validate_access_token_expiry(cls, value: int) -> int:
+        if value < 1 or value > 1440:
+            raise ValueError(
+                "ACCESS_TOKEN_EXPIRE_MINUTES must be between 1 and 1440 minutes."
+            )
+        return value
+
+    @field_validator("AUTH_RATE_LIMIT_MAX_ATTEMPTS")
+    @classmethod
+    def validate_rate_limit_max_attempts(cls, value: int) -> int:
+        if value < 1 or value > 1000:
+            raise ValueError("AUTH_RATE_LIMIT_MAX_ATTEMPTS must be between 1 and 1000.")
+        return value
+
+    @field_validator("AUTH_RATE_LIMIT_WINDOW_SECONDS")
+    @classmethod
+    def validate_rate_limit_window(cls, value: int) -> int:
+        if value < 1 or value > 3600:
+            raise ValueError("AUTH_RATE_LIMIT_WINDOW_SECONDS must be between 1 and 3600.")
+        return value
+
+    @field_validator("AUTH_MAX_REQUEST_BODY_BYTES")
+    @classmethod
+    def validate_auth_max_body_bytes(cls, value: int) -> int:
+        if value < 512 or value > 1_048_576:
+            raise ValueError("AUTH_MAX_REQUEST_BODY_BYTES must be between 512 and 1048576 bytes.")
+        return value
 
 
 settings = Settings()
