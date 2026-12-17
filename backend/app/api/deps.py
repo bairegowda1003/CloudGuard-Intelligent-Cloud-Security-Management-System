@@ -69,7 +69,7 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    """Validate the Bearer JWT and return the active authenticated User from SQLite."""
+    """Validate the Bearer JWT (including revocation) and return the active User from SQLite."""
     if credentials is None or credentials.scheme.lower() != "bearer":
         _record_auth_failure(
             db,
@@ -105,6 +105,15 @@ def get_current_user(
                 failure_code="TOKEN_EXPIRED",
                 description="Rejected API request using an expired JWT access token.",
             )
+        elif exc.code == "TOKEN_REVOKED":
+            _record_auth_failure(
+                db,
+                request,
+                action="AUTH_TOKEN_REVOKED",
+                event_status="DENIED",
+                failure_code="TOKEN_REVOKED",
+                description="Rejected API request using a revoked JWT access token.",
+            )
         else:
             _record_auth_failure(
                 db,
@@ -129,4 +138,5 @@ def get_current_user(
         )
         raise _unauthorized("Authenticated user account is inactive or no longer exists.")
 
+    request.state.auth_token_payload = payload
     return user

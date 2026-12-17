@@ -3,7 +3,16 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import settings
-from app.core.security import create_access_token, verify_password
+from app.core.rate_limit import (
+    check_login_rate_limit,
+    record_failed_login_attempt,
+    reset_login_rate_limit,
+)
+from app.core.security import (
+    create_access_token,
+    revoke_token,
+    verify_password_with_timing_protection,
+)
 from app.database.session import get_db
 from app.models import User
 from app.schemas.common import (
@@ -12,7 +21,11 @@ from app.schemas.common import (
     DemoUserOut,
     LogoutResponse,
 )
-from app.services.audit_service import record_audit_event
+from app.services.audit_service import (
+    extract_safe_request_context,
+    record_audit_event,
+    should_coalesce_auth_failure,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -35,12 +48,58 @@ def demo_login(
     db: Session = Depends(get_db),
 ) -> AuthLoginResponse:
     """
-    Validate user credentials against the seeded SQLite account, record login
-    success/failure audit events (without secrets), and issue a signed JWT.
+    Validate user credentials against the seeded SQLite account with sliding-window
+    rate limiting, dummy PBKDF2 timing normalization, sanitized audit logging,
+    and signed HS256 JWT issuance.
     """
     normalized_email = payload.email.strip().lower()
+    req_ctx = extract_safe_request_context(request)
+    client_ip = req_ctx["client_ip"]
+
+    blocked, retry_after = check_login_rate_limit(
+        client_ip=client_ip,
+        principal=normalized_email,
+    )
+    if blocked:
+        if not should_coalesce_auth_failure(
+            action="AUTH_LOGIN_RATE_LIMITED",
+            client_ip=client_ip,
+            normalized_path=req_ctx["request_path"],
+        ):
+            record_audit_event(
+                db,
+                action="AUTH_LOGIN_RATE_LIMITED",
+                entity_type="AUTH_SESSION",
+                entity_id=(normalized_email[:80] if normalized_email else "unknown"),
+                description="Throttled local demonstration login attempts after exceeding rate limit.",
+                user_id=None,
+                status="DENIED",
+                metadata={
+                    "failure_code": "RATE_LIMIT_EXCEEDED",
+                    "retry_after_seconds": retry_after,
+                    "attempted_principal": normalized_email[:120] if normalized_email else "unknown",
+                    "auth_method": "LOCAL_JWT",
+                },
+                request=request,
+                actor_label="Unauthenticated Client",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many failed authentication attempts. Retry after {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user = db.query(User).filter(User.email == normalized_email).first()
-    if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
+    is_valid = verify_password_with_timing_protection(
+        payload.password,
+        user.password_hash if user is not None else None,
+        is_active=bool(user and user.is_active),
+    )
+    if not is_valid or user is None:
+        record_failed_login_attempt(
+            client_ip=client_ip,
+            principal=normalized_email,
+        )
         record_audit_event(
             db,
             action="AUTH_LOGIN_FAILED",
@@ -62,6 +121,7 @@ def demo_login(
             detail="Invalid demonstration credentials. Use the seeded local demo account.",
         )
 
+    reset_login_rate_limit(client_ip=client_ip, principal=normalized_email)
     access_token, expires_in = create_access_token(
         user_id=user.id,
         email=user.email,
@@ -102,7 +162,19 @@ def logout(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> LogoutResponse:
-    """Record session sign-out audit event and acknowledge client termination."""
+    """
+    Revoke the current JWT in the bounded in-memory denylist and record
+    session sign-out audit event without logging raw tokens.
+    """
+    token_payload = getattr(request.state, "auth_token_payload", None)
+    token_revoked = False
+    if isinstance(token_payload, dict):
+        jti = token_payload.get("jti")
+        exp = token_payload.get("exp")
+        if isinstance(jti, str) and isinstance(exp, int):
+            revoke_token(jti, exp)
+            token_revoked = True
+
     record_audit_event(
         db,
         action="AUTH_LOGOUT",
@@ -114,6 +186,7 @@ def logout(
         metadata={
             "role": current_user.role,
             "auth_method": "LOCAL_JWT",
+            "revocation_applied": token_revoked,
         },
         request=request,
         actor_label=current_user.full_name,
