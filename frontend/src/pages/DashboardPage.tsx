@@ -171,8 +171,8 @@ export function DashboardPage() {
                 </div>
                 <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
                   {assessmentSummary.has_assessment
-                    ? `Latest run ${assessmentSummary.latest_scan_name} completed ${formatDateTime(assessmentSummary.last_assessed_at)} · Distinct from ${assessmentSummary.seeded_findings_total} Phase 1 seeded demo findings.`
-                    : `Ready with ${assessmentSummary.rules_registered} detection rules. Currently displaying ${assessmentSummary.seeded_findings_total} Phase 1 seeded demonstration findings.`}
+                    ? `Latest run ${assessmentSummary.latest_scan_name} completed ${formatDateTime(assessmentSummary.last_assessed_at)} · Distinct from ${assessmentSummary.seeded_findings_total} baseline seeded demo findings.`
+                    : `Ready with ${assessmentSummary.rules_registered} detection rules. Currently displaying ${assessmentSummary.seeded_findings_total} baseline seeded demonstration findings.`}
                 </p>
               </div>
 

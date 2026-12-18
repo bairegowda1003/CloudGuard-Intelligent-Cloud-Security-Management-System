@@ -99,8 +99,8 @@ export function ResourcesPage() {
             <SimulatedDataNotice label="Simulated Resources" />
           </div>
           <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-            Displaying {total} seeded local demonstration resources. No live AWS
-            API calls are performed in Phase 1.
+            Displaying {total} simulated local cloud resources. Operating in
+            LOCAL_SIMULATION mode with no live AWS API calls.
           </p>
         </div>
       </div>

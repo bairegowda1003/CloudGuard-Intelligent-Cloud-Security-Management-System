@@ -217,11 +217,11 @@ export function Sidebar({
                   Local Simulation
                 </span>
                 <span className="rounded bg-[var(--cg-primary)]/12 px-1.5 py-0.5 text-[10px] text-[var(--cg-primary)]">
-                  Phase 1
+                  v1.0
                 </span>
               </div>
               <p className="mt-1 text-[10px] leading-relaxed text-[var(--cg-text-muted)]">
-                AWS connection: Not configured. Using seeded SQLite demo data.
+                AWS connection: Not configured. Using local SQLite simulation data.
               </p>
             </div>
           )}

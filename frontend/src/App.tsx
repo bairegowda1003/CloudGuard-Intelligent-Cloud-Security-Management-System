@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState, type ComponentType } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -8,18 +8,47 @@ import {
 import { AppLayout } from "@/components/layout/AppLayout";
 import { LoadingState } from "@/components/ui/states";
 import { PreferencesProvider } from "@/context/PreferencesContext";
-import { AuditLogsPage } from "@/pages/AuditLogsPage";
-import { CompliancePage } from "@/pages/CompliancePage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { FindingsPage } from "@/pages/FindingsPage";
 import { LoginPage } from "@/pages/LoginPage";
-import { MonitoringPage } from "@/pages/MonitoringPage";
-import { RemediationPage } from "@/pages/RemediationPage";
-import { ReportsPage } from "@/pages/ReportsPage";
-import { ResourcesPage } from "@/pages/ResourcesPage";
-import { ScanHistoryPage } from "@/pages/ScanHistoryPage";
-import { SettingsPage } from "@/pages/SettingsPage";
 import { WelcomePage } from "@/pages/WelcomePage";
+
+const AuditLogsPage = lazy(() =>
+  import("@/pages/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage }))
+);
+const CompliancePage = lazy(() =>
+  import("@/pages/CompliancePage").then((m) => ({ default: m.CompliancePage }))
+);
+const DashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const FindingsPage = lazy(() =>
+  import("@/pages/FindingsPage").then((m) => ({ default: m.FindingsPage }))
+);
+const MonitoringPage = lazy(() =>
+  import("@/pages/MonitoringPage").then((m) => ({ default: m.MonitoringPage }))
+);
+const RemediationPage = lazy(() =>
+  import("@/pages/RemediationPage").then((m) => ({ default: m.RemediationPage }))
+);
+const ReportsPage = lazy(() =>
+  import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage }))
+);
+const ResourcesPage = lazy(() =>
+  import("@/pages/ResourcesPage").then((m) => ({ default: m.ResourcesPage }))
+);
+const ScanHistoryPage = lazy(() =>
+  import("@/pages/ScanHistoryPage").then((m) => ({ default: m.ScanHistoryPage }))
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+
+function renderLazyPage(Page: ComponentType) {
+  return (
+    <Suspense fallback={<LoadingState message="Loading CloudGuard module..." />}>
+      <Page />
+    </Suspense>
+  );
+}
 import {
   api,
   clearStoredAuthToken,
@@ -124,16 +153,16 @@ export function App() {
             element={<AppLayout user={user} onLogout={handleLogout} />}
           >
             <Route index element={<Navigate to="/dashboard" replace />} />
-            <Route path="dashboard" element={<DashboardPage />} />
-            <Route path="resources" element={<ResourcesPage />} />
-            <Route path="findings" element={<FindingsPage />} />
-            <Route path="scans" element={<ScanHistoryPage />} />
-            <Route path="monitoring" element={<MonitoringPage />} />
-            <Route path="compliance" element={<CompliancePage />} />
-            <Route path="remediation" element={<RemediationPage />} />
-            <Route path="reports" element={<ReportsPage />} />
-            <Route path="audit-logs" element={<AuditLogsPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+            <Route path="dashboard" element={renderLazyPage(DashboardPage)} />
+            <Route path="resources" element={renderLazyPage(ResourcesPage)} />
+            <Route path="findings" element={renderLazyPage(FindingsPage)} />
+            <Route path="scans" element={renderLazyPage(ScanHistoryPage)} />
+            <Route path="monitoring" element={renderLazyPage(MonitoringPage)} />
+            <Route path="compliance" element={renderLazyPage(CompliancePage)} />
+            <Route path="remediation" element={renderLazyPage(RemediationPage)} />
+            <Route path="reports" element={renderLazyPage(ReportsPage)} />
+            <Route path="audit-logs" element={renderLazyPage(AuditLogsPage)} />
+            <Route path="settings" element={renderLazyPage(SettingsPage)} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
         ) : (
