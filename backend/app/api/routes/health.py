@@ -24,5 +24,5 @@ def get_health(db: Session = Depends(get_db)) -> HealthResponse:
         environment_mode=settings.ENVIRONMENT_MODE,
         cloud_connection=settings.CLOUD_CONNECTION_STATUS,
         database_connected=db_ok,
-        phase="Phase 1 (Frontend + Database Foundation)",
+        phase="LOCAL_SIMULATION (v1.0)",
     )

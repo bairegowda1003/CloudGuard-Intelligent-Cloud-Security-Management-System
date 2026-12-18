@@ -17,11 +17,12 @@ class Settings(BaseSettings):
     )
 
     PROJECT_NAME: str = "CloudGuard – Intelligent Cloud Security Management System"
-    VERSION: str = "1.0.0-phase1"
+    VERSION: str = "1.0.0"
     API_PREFIX: str = "/api"
     DATABASE_URL: str = f"sqlite:///{DATABASE_PATH.as_posix()}"
     ENVIRONMENT_MODE: str = "LOCAL_SIMULATION"
     CLOUD_CONNECTION_STATUS: str = "NOT_CONFIGURED"
+    ENABLE_API_DOCS: bool = True
 
     # Loaded from environment / backend/.env; ephemeral CSPRNG fallback prevents hardcoded secrets in source.
     JWT_SECRET_KEY: str = Field(default_factory=lambda: secrets.token_urlsafe(48))
