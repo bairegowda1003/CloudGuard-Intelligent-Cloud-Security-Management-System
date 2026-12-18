@@ -20,7 +20,7 @@ from app.core.security import (
     verify_password,
 )
 from app.database.session import get_db
-from app.main import app
+from app.main import app, create_application
 from app.models import AuditLog, User
 from app.services.audit_service import clear_auth_failure_coalesce_cache
 from tests.test_assessment_engine import (
@@ -408,6 +408,80 @@ class AuthHardeningTests(unittest.TestCase):
         self.assertEqual(raw_unknown, raw_wrong)
         # All 3 attempts executed full PBKDF2 verification (unknown & inactive via dummy hash)
         self.assertEqual(len(calls), 3)
+
+    def test_16_p10_version_and_api_docs_toggle(self):
+        # Default LOCAL_SIMULATION configuration serves v1.0.0 metadata and API docs
+        self.assertEqual(settings.VERSION, "1.0.0")
+        self.assertTrue(settings.ENABLE_API_DOCS)
+
+        c_health, _, raw_health = _asgi_request("GET", "/api/health")
+        self.assertEqual(c_health, 200)
+        health_payload = json.loads(raw_health.decode("utf-8"))
+        self.assertEqual(health_payload["version"], "1.0.0")
+        self.assertEqual(health_payload["phase"], "LOCAL_SIMULATION (v1.0)")
+
+        self.assertEqual(_asgi_request("GET", "/api/docs")[0], 200)
+        self.assertEqual(_asgi_request("GET", "/api/openapi.json")[0], 200)
+
+        # Authenticated settings overview preserves LOCAL_SIMULATION and reports v1.0 phase
+        c_login, _, raw_login = _asgi_request(
+            "POST",
+            "/api/auth/demo-login",
+            json_body={"email": self.user.email, "password": "TestPass123!"},
+        )
+        self.assertEqual(c_login, 200)
+        token = json.loads(raw_login.decode("utf-8"))["access_token"]
+        c_settings, _, raw_settings = _asgi_request(
+            "GET",
+            "/api/settings",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(c_settings, 200)
+        settings_payload = json.loads(raw_settings.decode("utf-8"))
+        self.assertEqual(settings_payload["environment_mode"], "LOCAL_SIMULATION")
+        self.assertEqual(settings_payload["phase"], "CloudGuard v1.0 – Local Simulation Environment")
+
+        # When ENABLE_API_DOCS=False, both /api/docs and /api/openapi.json are disabled
+        docs_disabled_cfg = Settings(
+            JWT_SECRET_KEY="B" * 48,
+            ENABLE_API_DOCS=False,
+        )
+        disabled_app = create_application(docs_disabled_cfg)
+        disabled_app.dependency_overrides[get_db] = app.dependency_overrides[get_db]
+
+        def _call_disabled_app(path: str) -> int:
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "http",
+                "path": path,
+                "raw_path": path.encode("ascii"),
+                "query_string": b"",
+                "headers": [],
+                "client": ("127.0.0.1", 50002),
+                "server": ("127.0.0.1", 8000),
+            }
+            status_code = 500
+
+            async def receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(message):
+                nonlocal status_code
+                if message["type"] == "http.response.start":
+                    status_code = message["status"]
+
+            async def _run():
+                await disabled_app(scope, receive, send)
+
+            asyncio.run(_run())
+            return status_code
+
+        self.assertEqual(_call_disabled_app("/api/docs"), 404)
+        self.assertEqual(_call_disabled_app("/api/openapi.json"), 404)
+        self.assertEqual(_call_disabled_app("/api/health"), 200)
 
 
 if __name__ == "__main__":

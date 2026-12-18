@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
-from app.core.config import settings
+from app.core.config import Settings, settings
 
 
 class AuthRequestSizeLimitMiddleware:
@@ -145,31 +145,34 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_security_headers)
 
 
-def create_application() -> FastAPI:
+def create_application(app_settings: Settings | None = None) -> FastAPI:
+    cfg = app_settings or settings
+    docs_url = f"{cfg.API_PREFIX}/docs" if cfg.ENABLE_API_DOCS else None
+    openapi_url = f"{cfg.API_PREFIX}/openapi.json" if cfg.ENABLE_API_DOCS else None
     app = FastAPI(
-        title=settings.PROJECT_NAME,
-        version=settings.VERSION,
+        title=cfg.PROJECT_NAME,
+        version=cfg.VERSION,
         description=(
-            "CloudGuard Phase 1 Backend API Foundation. "
-            "Serves seeded local simulation data from SQLite. "
-            "AWS scanning and automated remediation are reserved for Phase 2."
+            "CloudGuard v1.0 Backend API (LOCAL_SIMULATION mode). "
+            "Serves simulated cloud posture, assessment, compliance, remediation, "
+            "monitoring, and audit data from SQLite without live cloud connections."
         ),
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        docs_url=docs_url,
+        openapi_url=openapi_url,
     )
 
     # Registration order (inner -> outer): AuthRequestSizeLimit -> CORS -> SecurityHeaders
     app.add_middleware(AuthRequestSizeLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.CORS_ORIGINS,
+        allow_origins=cfg.CORS_ORIGINS,
         allow_credentials=True,
-        allow_methods=settings.CORS_ALLOW_METHODS,
-        allow_headers=settings.CORS_ALLOW_HEADERS,
+        allow_methods=cfg.CORS_ALLOW_METHODS,
+        allow_headers=cfg.CORS_ALLOW_HEADERS,
     )
     app.add_middleware(SecurityHeadersMiddleware)
 
-    app.include_router(api_router, prefix=settings.API_PREFIX)
+    app.include_router(api_router, prefix=cfg.API_PREFIX)
     return app
 
 

@@ -73,7 +73,7 @@ def get_settings(db: Session = Depends(get_db)) -> SettingsOverviewResponse:
         cloud_connection_status=settings.CLOUD_CONNECTION_STATUS,
         database_engine="SQLite (SQLAlchemy ORM + Alembic)",
         database_status=db_status,
-        phase="Phase 1 – Frontend, Navigation & Database Foundation",
+        phase="CloudGuard v1.0 – Local Simulation Environment",
         cloud_accounts=[
             {
                 "id": a.id,
