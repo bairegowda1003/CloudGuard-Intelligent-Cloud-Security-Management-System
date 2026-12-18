@@ -550,6 +550,7 @@ export function CloudGuardScene3D({ className }: { className?: string }) {
     typeof window !== "undefined" ? window.innerWidth < 640 : false
   );
   const [webglReady] = useState<boolean>(() => detectWebGL());
+  const [canvasReady, setCanvasReady] = useState<boolean>(false);
   const pointerRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -606,7 +607,15 @@ export function CloudGuardScene3D({ className }: { className?: string }) {
         role="img"
         aria-label="Interactive 3D CloudGuard cybersecurity infrastructure visualization"
       >
-        <Suspense fallback={fallbackVisual}>
+        {!canvasReady && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          >
+            {fallbackVisual}
+          </div>
+        )}
+        <Suspense fallback={null}>
           <Canvas
             shadows
             dpr={isMobile ? [1, 1.25] : [1, 1.5]}
@@ -617,6 +626,7 @@ export function CloudGuardScene3D({ className }: { className?: string }) {
               alpha: true,
               powerPreference: "high-performance",
             }}
+            onCreated={() => setCanvasReady(true)}
           >
             <InfrastructureCluster
               palette={palette}

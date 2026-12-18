@@ -181,7 +181,7 @@ export function CompliancePage() {
           <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
             Maps the 15 CloudGuard engine rules to selected simulated controls from
             CIS AWS Foundations, AWS FSBP, and NIST CSF. Excludes{" "}
-            {overview?.seeded_findings_excluded ?? 0} Phase 1 SEEDED demo findings
+            {overview?.seeded_findings_excluded ?? 0} baseline SEEDED demo findings
             and never counts NOT_ASSESSED checks as PASS.
           </p>
         </div>

@@ -138,7 +138,8 @@ export function SettingsPage() {
               Cloud connection: Not configured
             </div>
             <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-              No AWS credentials or boto3 clients are connected in Phase 1.
+              No AWS credentials or live boto3 clients are connected in
+              LOCAL_SIMULATION mode.
             </p>
           </CardContent>
         </Card>
@@ -258,7 +259,7 @@ export function SettingsPage() {
               General &amp; Environment Configuration
             </CardTitle>
             <CardDescription>
-              Read-only Phase 1 settings persisted in application_settings
+              Read-only system configuration persisted in application_settings
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -372,7 +373,7 @@ export function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CloudOff className="h-4 w-4 text-[var(--cg-warning-text)]" />
-                Future AWS Integration (Phase 2)
+                Future AWS Integration (Roadmap)
               </CardTitle>
               <CardDescription>
                 Registered cloud accounts in SQLite · Credentials are never
@@ -400,9 +401,9 @@ export function SettingsPage() {
                 </div>
               ))}
               <p className="text-[11px] leading-relaxed text-[var(--cg-text-muted)]">
-                Phase 2 will introduce read-only IAM role / STS integration for
-                AWS S3, IAM, and EC2 Security Group posture assessment without
-                altering the Phase 1 UI architecture.
+                Future releases may introduce read-only IAM role / STS integration
+                for AWS S3, IAM, and EC2 Security Group posture assessment
+                without altering the CloudGuard v1.0 UI architecture.
               </p>
             </CardContent>
           </Card>
