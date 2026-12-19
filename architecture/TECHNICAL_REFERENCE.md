@@ -1,6 +1,6 @@
 # CloudGuard – Technical Reference & Documentation Index
 
-This document houses CloudGuard's complete technical reference, architecture details, rule catalog, API specification, database schema, verification commands, and links to all **29 preserved implementation, architecture, and audit reports** inside `docs/`.
+This document houses CloudGuard's complete technical reference, architecture details, rule catalog, API specification, database schema, verification commands, and links to all **29 preserved implementation, architecture, and audit reports** across `architecture/`, `reports/`, and `testing/`.
 
 > [!IMPORTANT]
 > CloudGuard operates strictly in **`LOCAL_SIMULATION`** mode (`CLOUD_CONNECTION_STATUS=NOT_CONFIGURED`) backed by local SQLite (`backend/cloudguard.db`). It does not connect to live AWS, Azure, or GCP accounts, perform real cloud remediation, provide official compliance certification, or use ML models for risk prediction.
@@ -19,7 +19,7 @@ This document houses CloudGuard's complete technical reference, architecture det
 - [Database Design Overview (10 Domain Tables)](#database-design-overview-10-domain-tables)
 - [Environment Configuration Reference](#environment-configuration-reference)
 - [Testing & Reproducible Verification Commands](#testing--reproducible-verification-commands)
-- [Complete Index of Reports (`docs/`)](#complete-index-of-reports-docs)
+- [Complete Index of Reports](#complete-index-of-reports)
 
 ---
 
@@ -31,7 +31,7 @@ CloudGuard separates a React + TypeScript SPA (`frontend/`, port `5180`) from a 
 2. **Backend Middleware Pipeline:** `SecurityHeadersMiddleware` (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on `/api/auth/*`) -> `CORSMiddleware` (`127.0.0.1:5180`, `localhost:5180`) -> `AuthRequestSizeLimitMiddleware` (`16 KB` limit returning `413`).
 3. **Domain Services (`backend/app/services/`):** `assessment_service.py`, `risk_scoring_service.py`, `compliance_service.py`, `remediation_guidance_service.py`, `observability_service.py`, `audit_service.py`, and `dashboard_service.py`.
 
-See [architecture/architecture.md](architecture/architecture.md) for the original Phase 1 foundation architecture baseline.
+See [architecture.md](architecture.md) for the original Phase 1 foundation architecture baseline.
 
 ---
 
@@ -188,39 +188,39 @@ npm run build
 
 ---
 
-## Complete Index of Reports (`docs/`)
+## Complete Index of Reports
 
-### Testing & Security Audits (`docs/testing/`)
-- [Final Application Regression Audit Report (P9)](testing/CLOUDGUARD_P9_FINAL_APPLICATION_REGRESSION_AUDIT_REPORT.md)
-- [Authentication Hardening Read-Only Audit (P8.3.3)](testing/CLOUDGUARD_P8_3_3_AUTH_HARDENING_READ_ONLY_AUDIT.md)
-- [Authentication & Audit Trail Read-Only Audit (P8.3)](testing/CLOUDGUARD_P8_3_AUTHENTICATION_AUDIT_READ_ONLY_REPORT.md)
-- [Observability & Monitoring Read-Only Audit (P8)](testing/CLOUDGUARD_P8_OBSERVABILITY_READ_ONLY_AUDIT.md)
-- [Complete Application Audit (V5)](testing/CLOUDGUARD_COMPLETE_APPLICATION_AUDIT.md)
+### Testing & Security Audits (`testing/`)
+- [Final Application Regression Audit Report (P9)](../testing/CLOUDGUARD_P9_FINAL_APPLICATION_REGRESSION_AUDIT_REPORT.md)
+- [Authentication Hardening Read-Only Audit (P8.3.3)](../testing/CLOUDGUARD_P8_3_3_AUTH_HARDENING_READ_ONLY_AUDIT.md)
+- [Authentication & Audit Trail Read-Only Audit (P8.3)](../testing/CLOUDGUARD_P8_3_AUTHENTICATION_AUDIT_READ_ONLY_REPORT.md)
+- [Observability & Monitoring Read-Only Audit (P8)](../testing/CLOUDGUARD_P8_OBSERVABILITY_READ_ONLY_AUDIT.md)
+- [Complete Application Audit (V5)](../testing/CLOUDGUARD_COMPLETE_APPLICATION_AUDIT.md)
 
-### Implementation Reports (`docs/reports/`)
-- [P10 Final Cleanup & Presentation Readiness](reports/CLOUDGUARD_P10_CLEANUP_IMPLEMENTATION_REPORT.md)
-- [P8.3.3 Authentication Hardening (G1–G6)](reports/CLOUDGUARD_P8_3_3_AUTH_HARDENING_IMPLEMENTATION_REPORT.md)
-- [P8.3.2 Authentication Actor Attribution Fix](reports/CLOUDGUARD_P8_3_2_AUTH_ACTOR_ATTRIBUTION_FIX_REPORT.md)
-- [P8.3.2 Frontend Audit Logs & Notifications](reports/CLOUDGUARD_P8_3_2_FRONTEND_AUDIT_NOTIFICATIONS_REPORT.md)
-- [P8.3.1 Backend Authentication Auditing](reports/CLOUDGUARD_P8_3_1_BACKEND_AUTH_AUDITING_REPORT.md)
-- [P8.2 Frontend Security Observability](reports/CLOUDGUARD_P8_2_FRONTEND_OBSERVABILITY_REPORT.md)
-- [P8.1 Backend Security Observability](reports/CLOUDGUARD_P8_1_BACKEND_OBSERVABILITY_REPORT.md)
-- [P7 Remediation Consistency Fix](reports/CLOUDGUARD_P7_REMEDIATION_CONSISTENCY_FIX_REPORT.md)
-- [P7 Intelligent Remediation Guidance](reports/CLOUDGUARD_P7_REMEDIATION_GUIDANCE_REPORT.md)
-- [P6 Compliance Assessment](reports/CLOUDGUARD_P6_COMPLIANCE_ASSESSMENT_REPORT.md)
-- [P4 Simulated Configuration Editor](reports/CLOUDGUARD_P4_SIMULATED_CONFIGURATION_EDITOR_REPORT.md)
-- [P4 Security Assessment Engine](reports/CLOUDGUARD_P4_ASSESSMENT_ENGINE_REPORT.md)
-- [P3 PDF Export Layout Fix](reports/CLOUDGUARD_P3_PDF_EXPORT_FIX_REPORT.md)
-- [P3 Existing Module Completion](reports/CLOUDGUARD_P3_MODULE_COMPLETION_REPORT.md)
-- [P2 Backend Authentication & Authorization](reports/CLOUDGUARD_P2_AUTHENTICATION_SECURITY_REPORT.md)
-- [P1 CORS Configuration Fix](reports/CLOUDGUARD_P1_CORS_FIX_REPORT.md)
-- [Phase 1 Foundation Completion](reports/PHASE_1_COMPLETION.md)
+### Implementation Reports (`reports/`)
+- [P10 Final Cleanup & Presentation Readiness](../reports/CLOUDGUARD_P10_CLEANUP_IMPLEMENTATION_REPORT.md)
+- [P8.3.3 Authentication Hardening (G1–G6)](../reports/CLOUDGUARD_P8_3_3_AUTH_HARDENING_IMPLEMENTATION_REPORT.md)
+- [P8.3.2 Authentication Actor Attribution Fix](../reports/CLOUDGUARD_P8_3_2_AUTH_ACTOR_ATTRIBUTION_FIX_REPORT.md)
+- [P8.3.2 Frontend Audit Logs & Notifications](../reports/CLOUDGUARD_P8_3_2_FRONTEND_AUDIT_NOTIFICATIONS_REPORT.md)
+- [P8.3.1 Backend Authentication Auditing](../reports/CLOUDGUARD_P8_3_1_BACKEND_AUTH_AUDITING_REPORT.md)
+- [P8.2 Frontend Security Observability](../reports/CLOUDGUARD_P8_2_FRONTEND_OBSERVABILITY_REPORT.md)
+- [P8.1 Backend Security Observability](../reports/CLOUDGUARD_P8_1_BACKEND_OBSERVABILITY_REPORT.md)
+- [P7 Remediation Consistency Fix](../reports/CLOUDGUARD_P7_REMEDIATION_CONSISTENCY_FIX_REPORT.md)
+- [P7 Intelligent Remediation Guidance](../reports/CLOUDGUARD_P7_REMEDIATION_GUIDANCE_REPORT.md)
+- [P6 Compliance Assessment](../reports/CLOUDGUARD_P6_COMPLIANCE_ASSESSMENT_REPORT.md)
+- [P4 Simulated Configuration Editor](../reports/CLOUDGUARD_P4_SIMULATED_CONFIGURATION_EDITOR_REPORT.md)
+- [P4 Security Assessment Engine](../reports/CLOUDGUARD_P4_ASSESSMENT_ENGINE_REPORT.md)
+- [P3 PDF Export Layout Fix](../reports/CLOUDGUARD_P3_PDF_EXPORT_FIX_REPORT.md)
+- [P3 Existing Module Completion](../reports/CLOUDGUARD_P3_MODULE_COMPLETION_REPORT.md)
+- [P2 Backend Authentication & Authorization](../reports/CLOUDGUARD_P2_AUTHENTICATION_SECURITY_REPORT.md)
+- [P1 CORS Configuration Fix](../reports/CLOUDGUARD_P1_CORS_FIX_REPORT.md)
+- [Phase 1 Foundation Completion](../reports/PHASE_1_COMPLETION.md)
 
-### Architecture & UI/3D Design Records (`docs/architecture/`)
-- [System Architecture Overview](architecture/architecture.md)
-- [V5 Real 3D Hero Visualization (R3F / Three.js)](architecture/CLOUDGUARD_V5_3D_ANIMATION_REPORT.md)
-- [V4 Enterprise Light/Dark Theme System](architecture/CLOUDGUARD_V4_COMPLETION_REPORT.md)
-- [V3 Brand Identity & Redesign](architecture/CLOUDGUARD_V3_DESIGN_REPORT.md)
-- [Premium PDF Security Report Redesign](architecture/CLOUDGUARD_PREMIUM_REPORT_REDESIGN.md)
-- [Brand V2 Report](architecture/CLOUDGUARD_BRAND_V2_REPORT.md)
-- [Initial Brand Redesign](architecture/BRAND_REDESIGN_COMPLETION.md)
+### Architecture & UI/3D Design Records (`architecture/`)
+- [System Architecture Overview](architecture.md)
+- [V5 Real 3D Hero Visualization (R3F / Three.js)](CLOUDGUARD_V5_3D_ANIMATION_REPORT.md)
+- [V4 Enterprise Light/Dark Theme System](CLOUDGUARD_V4_COMPLETION_REPORT.md)
+- [V3 Brand Identity & Redesign](CLOUDGUARD_V3_DESIGN_REPORT.md)
+- [Premium PDF Security Report Redesign](CLOUDGUARD_PREMIUM_REPORT_REDESIGN.md)
+- [Brand V2 Report](CLOUDGUARD_BRAND_V2_REPORT.md)
+- [Initial Brand Redesign](BRAND_REDESIGN_COMPLETION.md)
